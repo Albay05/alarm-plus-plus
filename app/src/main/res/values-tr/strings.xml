@@ -1,0 +1,57 @@
+<resources>
+    <string name="app_name">Alarm++</string>
+    <string name="empty_alarms">Henüz alarm yok.\nEklemek için + düğmesine dokun.</string>
+    <string name="add_alarm">Alarm ekle</string>
+    <string name="edit_alarm">Alarmı düzenle</string>
+    <string name="new_alarm">Yeni alarm</string>
+    <string name="delete">Sil</string>
+    <string name="save">Kaydet</string>
+    <string name="label">Etiket</string>
+    <string name="type_fixed">Normal</string>
+    <string name="type_prayer">Namaz vakti</string>
+    <string name="prayer_fajr">Sabah</string>
+    <string name="prayer_dhuhr">Öğle</string>
+    <string name="prayer_asr">İkindi</string>
+    <string name="prayer_maghrib">Akşam</string>
+    <string name="prayer_isha">Yatsı</string>
+    <string name="prayer_title_before">%1$s − %2$d dk</string>
+    <string name="prayer_title_after">%1$s + %2$d dk</string>
+    <string-array name="day_names">
+        <item>Pt</item>
+        <item>Sa</item>
+        <item>Ça</item>
+        <item>Pe</item>
+        <item>Cu</item>
+        <item>Ct</item>
+        <item>Pz</item>
+    </string-array>
+    <string name="offset_minutes">Vakte göre (dk): %1$s</string>
+    <string name="offset_hint">Negatif değer vakitten önce demektir</string>
+    <string name="no_repeat">Bir kez</string>
+    <string name="every_day">Her gün</string>
+    <string name="pick_time">Saat: %1$s</string>
+    <string name="change_time">Saati değiştir</string>
+    <string name="ok">Tamam</string>
+    <string name="cancel">İptal</string>
+    <string name="alarm_channel">Çalan alarmlar</string>
+    <string name="alarm_ringing">Alarm çalıyor</string>
+    <string name="dismiss">Kapat</string>
+    <string name="snooze">Ertele</string>
+    <string name="snooze_minutes">%1$d dk ertele</string>
+    <string name="settings">Ayarlar</string>
+    <string name="back">Geri</string>
+    <string name="location">Konum</string>
+    <string name="location_none">Henüz konum seçilmedi</string>
+    <string name="location_gps">GPS konumu (%1$s, %2$s)</string>
+    <string name="city">Şehir</string>
+    <string name="country">Ülke</string>
+    <string name="use_city">Bu şehri kullan</string>
+    <string name="find_by_gps">GPS ile bul</string>
+    <string name="loading_times">Namaz vakitleri alınıyor…</string>
+    <string name="todays_times">Bugünün vakitleri</string>
+    <string name="pick_location_banner">Namaz vakitleri için konum seç. Ayarlar için dokun.</string>
+    <string name="error_city_empty">Lütfen bir şehir yaz.</string>
+    <string name="error_not_found">Şehir bulunamadı. Şehir ve ülke adını (örn. Istanbul, Turkey) kontrol et.</string>
+    <string name="error_network">Vakitler alınamadı. İnternet bağlantını kontrol et.</string>
+    <string name="error_gps">Konum alınamadı. İzin verildiğinden ve konumun açık olduğundan emin ol.</string>
+</resources>

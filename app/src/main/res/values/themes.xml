@@ -1,0 +1,4 @@
+<resources>
+    <!-- Sadece pencere arka planı/açılış anı için. Gerçek tema Compose tarafında (ui/theme/Theme.kt). -->
+    <style name="Theme.Alarm" parent="android:Theme.Material.Light.NoActionBar" />
+</resources>
