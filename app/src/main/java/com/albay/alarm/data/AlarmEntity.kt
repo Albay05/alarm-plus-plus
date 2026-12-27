@@ -5,7 +5,7 @@ import androidx.room.PrimaryKey
 
 enum class AlarmType { FIXED, PRAYER }
 
-enum class Prayer { FAJR, DHUHR, ASR, MAGHRIB, ISHA }
+enum class Prayer { FAJR, SUNRISE, DHUHR, ASR, MAGHRIB, ISHA }
 
 /**
  * Tek tablo, iki tür alarm:

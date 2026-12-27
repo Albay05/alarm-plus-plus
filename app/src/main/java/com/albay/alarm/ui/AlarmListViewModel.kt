@@ -8,7 +8,10 @@ import com.albay.alarm.alarm.RescheduleWorker
 import com.albay.alarm.data.AlarmEntity
 import com.albay.alarm.data.AlarmRepository
 import com.albay.alarm.data.AppDatabase
+import com.albay.alarm.data.PrayerConfig
+import com.albay.alarm.data.PrayerTimes
 import com.albay.alarm.data.SettingsRepository
+import com.albay.alarm.data.UserLocation
 import com.albay.alarm.data.formatIsoDate
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -32,6 +35,12 @@ data class AlarmListUiState(
     val nowMillis: Long = System.currentTimeMillis(),
 )
 
+private data class CachedPrayerState(
+    val location: UserLocation?,
+    val config: PrayerConfig,
+    val times: PrayerTimes?,
+)
+
 class AlarmListViewModel(app: Application) : AndroidViewModel(app) {
     private val appContext = app.applicationContext
     private val db = AppDatabase.get(appContext)
@@ -49,14 +58,21 @@ class AlarmListViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private val cachedPrayerState: Flow<CachedPrayerState> = combine(
+        settings.location,
+        settings.config,
+        settings.times,
+    ) { location, config, times ->
+        CachedPrayerState(location = location, config = config, times = times)
+    }
+
     val uiState: StateFlow<AlarmListUiState> = combine(
         repository.alarms,
-        settings.location,
-        settings.times,
+        cachedPrayerState,
         prayerTimesDao.observeAll(),
         clockTick,
-    ) { alarms, location, cachedToday, cachedEntities, now ->
-        val cacheKey = location?.cacheKey()
+    ) { alarms, prayerState, cachedEntities, now ->
+        val cacheKey = prayerState.location?.cacheKey(prayerState.config)
         val cachedMap = if (cacheKey != null) {
             cachedEntities
                 .filter { it.cacheKey == cacheKey }
@@ -67,7 +83,7 @@ class AlarmListViewModel(app: Application) : AndroidViewModel(app) {
 
         val items = alarms.map { alarm ->
             val next = AlarmScheduler.nextTrigger(alarm, now) { day ->
-                AlarmScheduler.resolveCachedTimes(formatIsoDate(day), cachedMap, cachedToday)
+                AlarmScheduler.resolveCachedTimes(formatIsoDate(day), cachedMap, prayerState.times)
             }
             AlarmListItem(alarm = alarm, nextTriggerMillis = next)
         }.sortedWith(
@@ -92,7 +108,6 @@ class AlarmListViewModel(app: Application) : AndroidViewModel(app) {
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AlarmListUiState())
 
     init {
-        // Uygulama açılınca alarmları önbellekten tazele ve periyodik yenilemeyi garantile
         RescheduleWorker.enqueue(appContext)
         viewModelScope.launch { AlarmScheduler.rescheduleAll(appContext, allowNetwork = false) }
     }

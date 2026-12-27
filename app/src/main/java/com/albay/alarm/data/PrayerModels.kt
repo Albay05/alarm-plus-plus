@@ -5,6 +5,41 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
 
+enum class PrayerMethod(val apiId: String) {
+    DIYANET("13"),
+    UMM_AL_QURA("4"),
+    MWL("3"),
+    ISNA("2"),
+    EGYPT("5"),
+    KARACHI("1"),
+    UOIF("12"),
+    GULF("8"),
+    RUSSIA("14"),
+    MOONSIGHTING("15"),
+    JAKIM("17"),
+    KEMENAG("20"),
+    ;
+
+    companion object {
+        fun fromApiId(id: String?): PrayerMethod = entries.firstOrNull { it.apiId == id } ?: DIYANET
+    }
+}
+
+enum class AsrSchool(val apiId: String) {
+    STANDARD("0"), // Şafii, Maliki, Hanbeli (Diyanet varsayılanı)
+    HANAFI("1"),
+    ;
+
+    companion object {
+        fun fromApiId(id: String?): AsrSchool = entries.firstOrNull { it.apiId == id } ?: STANDARD
+    }
+}
+
+data class PrayerConfig(
+    val method: PrayerMethod = PrayerMethod.DIYANET,
+    val school: AsrSchool = AsrSchool.STANDARD,
+)
+
 /** Kullanıcının seçtiği konum: ya şehir+ülke ya da GPS koordinatı. */
 @Serializable
 data class UserLocation(
@@ -12,22 +47,27 @@ data class UserLocation(
     val country: String? = null,
     val lat: Double? = null,
     val lon: Double? = null,
+    val displayName: String? = null,
 ) {
     val isGps: Boolean get() = lat != null && lon != null
 
-    /** Önbelleğin konum ve hesaplama yöntemiyle birebir eşleşmesi için anahtar. */
-    fun cacheKey(method: String = AladhanApi.METHOD): String = if (isGps) {
-        "gps:${"%.3f".format(Locale.US, lat)}:${"%.3f".format(Locale.US, lon)}|m:$method"
+    /** Önbelleğin konum, muvakkit ve ikindi hesabıyla birebir eşleşmesi için anahtar. */
+    fun cacheKey(config: PrayerConfig = PrayerConfig()): String = if (isGps) {
+        "gps:${"%.3f".format(Locale.US, lat)}:${"%.3f".format(Locale.US, lon)}|m:${config.method.apiId}|s:${config.school.apiId}"
     } else {
-        "city:${city.orEmpty().trim().lowercase(Locale.ROOT)}:${country.orEmpty().trim().lowercase(Locale.ROOT)}|m:$method"
+        "city:${city.orEmpty().trim().lowercase(Locale.ROOT)}:${country.orEmpty().trim().lowercase(Locale.ROOT)}|m:${config.method.apiId}|s:${config.school.apiId}"
     }
+
+    fun formattedLabel(): String = displayName?.takeIf { it.isNotBlank() }
+        ?: if (country.isNullOrBlank()) city.orEmpty() else "$city, $country"
 }
 
-/** Bir güne ait 5 vakit, "HH:mm" biçiminde. [date] = yyyy-MM-dd (önbellek tazeliği için). */
+/** Bir güne ait vakitler, "HH:mm" biçiminde. [date] = yyyy-MM-dd (önbellek tazeliği için). */
 @Serializable
 data class PrayerTimes(
     val date: String,
     val fajr: String,
+    val sunrise: String = "",
     val dhuhr: String,
     val asr: String,
     val maghrib: String,
@@ -35,6 +75,7 @@ data class PrayerTimes(
 ) {
     fun of(prayer: Prayer): String = when (prayer) {
         Prayer.FAJR -> fajr
+        Prayer.SUNRISE -> sunrise
         Prayer.DHUHR -> dhuhr
         Prayer.ASR -> asr
         Prayer.MAGHRIB -> maghrib

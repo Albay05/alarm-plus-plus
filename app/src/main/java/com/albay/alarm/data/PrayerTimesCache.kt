@@ -13,6 +13,7 @@ data class PrayerTimesEntity(
     @PrimaryKey val date: String, // yyyy-MM-dd
     val cacheKey: String,
     val fajr: String,
+    val sunrise: String = "",
     val dhuhr: String,
     val asr: String,
     val maghrib: String,
@@ -21,6 +22,7 @@ data class PrayerTimesEntity(
     fun toPrayerTimes(): PrayerTimes = PrayerTimes(
         date = date,
         fajr = fajr,
+        sunrise = sunrise,
         dhuhr = dhuhr,
         asr = asr,
         maghrib = maghrib,
@@ -32,6 +34,7 @@ fun PrayerTimes.toEntity(cacheKey: String): PrayerTimesEntity = PrayerTimesEntit
     date = date,
     cacheKey = cacheKey,
     fajr = fajr,
+    sunrise = sunrise,
     dhuhr = dhuhr,
     asr = asr,
     maghrib = maghrib,
@@ -40,6 +43,9 @@ fun PrayerTimes.toEntity(cacheKey: String): PrayerTimesEntity = PrayerTimesEntit
 
 @Dao
 interface PrayerTimesDao {
+    @Query("SELECT * FROM prayer_times_cache")
+    fun observeAll(): Flow<List<PrayerTimesEntity>>
+
     @Query("SELECT * FROM prayer_times_cache WHERE date = :date AND cacheKey = :cacheKey LIMIT 1")
     suspend fun get(date: String, cacheKey: String): PrayerTimesEntity?
 
@@ -60,7 +66,4 @@ interface PrayerTimesDao {
 
     @Query("DELETE FROM prayer_times_cache")
     suspend fun clearAll()
-
-    @Query("SELECT * FROM prayer_times_cache")
-    fun observeAll(): Flow<List<PrayerTimesEntity>>
 }

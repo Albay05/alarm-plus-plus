@@ -65,6 +65,7 @@ import com.albay.alarm.alarm.alarmTitleText
 import com.albay.alarm.data.AlarmEntity
 import com.albay.alarm.data.AlarmType
 import com.albay.alarm.data.Prayer
+import com.albay.alarm.alarm.nameRes
 import kotlinx.coroutines.launch
 import java.util.Calendar
 import kotlin.math.roundToInt
@@ -224,6 +225,12 @@ fun AlarmListScreen(
         AlarmEditSheet(
             initial = editing ?: AlarmEntity(),
             isNew = editing == null,
+            prayerTimes = prayerState.times,
+            hasLocation = prayerState.location != null,
+            onOpenSettings = {
+                sheetOpen = false
+                onOpenSettings()
+            },
             onSave = {
                 viewModel.save(it)
                 sheetOpen = false
@@ -340,15 +347,8 @@ private fun dayOffsetFromToday(targetMillis: Long, nowMillis: Long): Int {
 }
 
 @Composable
-internal fun prayerName(prayer: Prayer): String = stringResource(
-    when (prayer) {
-        Prayer.FAJR -> R.string.prayer_fajr
-        Prayer.DHUHR -> R.string.prayer_dhuhr
-        Prayer.ASR -> R.string.prayer_asr
-        Prayer.MAGHRIB -> R.string.prayer_maghrib
-        Prayer.ISHA -> R.string.prayer_isha
-    }
-)
+internal fun prayerName(prayer: Prayer): String = stringResource(prayer.nameRes())
+
 
 /** "07:30" veya "Akşam − 15 dk" (bildirimde kullanılanla aynı metin, tek yerde üretilir). */
 @Composable

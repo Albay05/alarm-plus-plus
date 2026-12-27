@@ -11,9 +11,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
@@ -38,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.albay.alarm.R
@@ -45,17 +49,33 @@ import com.albay.alarm.alarm.AlarmScheduler
 import com.albay.alarm.data.AlarmEntity
 import com.albay.alarm.data.AlarmType
 import com.albay.alarm.data.Prayer
+import com.albay.alarm.data.PrayerTimes
+
+private val OFFSET_PRESETS = listOf(-60, -45, -30, -15, 0, 15)
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun AlarmEditSheet(
     initial: AlarmEntity,
     isNew: Boolean,
+    prayerTimes: PrayerTimes?,
+    hasLocation: Boolean,
+    onOpenSettings: () -> Unit,
     onSave: (AlarmEntity) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var draft by remember(initial) { mutableStateOf(initial) }
+    var offsetText by remember(initial) { mutableStateOf(initial.offsetMinutes.toString()) }
     var showTimePicker by remember { mutableStateOf(false) }
+
+    val updateOffset: (Int) -> Unit = { value ->
+        val clamped = value.coerceIn(
+            AlarmScheduler.MIN_OFFSET_MINUTES,
+            AlarmScheduler.MAX_OFFSET_MINUTES,
+        )
+        draft = draft.copy(offsetMinutes = clamped)
+        offsetText = clamped.toString()
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -96,6 +116,54 @@ fun AlarmEditSheet(
                     Text(stringResource(R.string.pick_time, "%02d:%02d".format(draft.hour, draft.minute)))
                 }
                 AlarmType.PRAYER -> {
+                    // Canlı önizleme veya konum uyarısı
+                    if (!hasLocation) {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            ),
+                        ) {
+                            Column(
+                                Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Text(
+                                    stringResource(R.string.prayer_preview_no_location),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                                TextButton(onClick = onOpenSettings) {
+                                    Text(stringResource(R.string.open_settings))
+                                }
+                            }
+                        }
+                    } else {
+                        val baseTime = prayerTimes?.of(draft.prayer).orEmpty()
+                        val targetTime = prayerTimes?.alarmTime(draft.prayer, draft.offsetMinutes)
+                        if (baseTime.isNotBlank() && targetTime != null) {
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                ),
+                            ) {
+                                Text(
+                                    stringResource(
+                                        R.string.prayer_preview,
+                                        targetTime,
+                                        prayerName(draft.prayer),
+                                        baseTime,
+                                    ),
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                                    style = MaterialTheme.typography.titleMedium,
+                                )
+                            }
+                        }
+                    }
+
+                    // Vakit seçimi (İmsak, Güneş, Öğle, İkindi, Akşam, Yatsı)
                     FlowRow(
                         Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -108,31 +176,63 @@ fun AlarmEditSheet(
                             )
                         }
                     }
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+
+                    // Hızlı fark çipleri
+                    FlowRow(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        OFFSET_PRESETS.forEach { preset ->
+                            FilterChip(
+                                selected = draft.offsetMinutes == preset,
+                                onClick = { updateOffset(preset) },
+                                label = {
+                                    Text(
+                                        when {
+                                            preset < 0 -> "−${-preset}"
+                                            preset > 0 -> "+$preset"
+                                            else -> "0"
+                                        }
+                                    )
+                                },
+                            )
+                        }
+                    }
+
+                    // İnce ayar: −5 / sayı kutusu / +5
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
                         OutlinedButton(
-                            onClick = {
-                                val next = (draft.offsetMinutes - 5).coerceIn(
-                                    AlarmScheduler.MIN_OFFSET_MINUTES,
-                                    AlarmScheduler.MAX_OFFSET_MINUTES,
-                                )
-                                draft = draft.copy(offsetMinutes = next)
-                            },
+                            onClick = { updateOffset(draft.offsetMinutes - 5) },
                             enabled = draft.offsetMinutes > AlarmScheduler.MIN_OFFSET_MINUTES,
                         ) { Text("−5") }
-                        Text(
-                            stringResource(R.string.offset_minutes, draft.offsetMinutes.toString()),
-                            Modifier.weight(1f).padding(horizontal = 8.dp),
-                            style = MaterialTheme.typography.bodyLarge,
-                            textAlign = TextAlign.Center,
+                        OutlinedTextField(
+                            value = offsetText,
+                            onValueChange = { raw ->
+                                val normalized = raw.replace('−', '-')
+                                if (normalized.matches(Regex("^-?\\d{0,3}$"))) {
+                                    val parsed = normalized.toIntOrNull()
+                                    if (parsed == null) {
+                                        offsetText = normalized
+                                    } else if (
+                                        parsed in AlarmScheduler.MIN_OFFSET_MINUTES..AlarmScheduler.MAX_OFFSET_MINUTES
+                                    ) {
+                                        offsetText = normalized
+                                        draft = draft.copy(offsetMinutes = parsed)
+                                    }
+                                }
+                            },
+                            label = { Text(stringResource(R.string.offset_label)) },
+                            singleLine = true,
+                            textStyle = MaterialTheme.typography.bodyLarge.copy(textAlign = TextAlign.Center),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.weight(1f),
                         )
                         OutlinedButton(
-                            onClick = {
-                                val next = (draft.offsetMinutes + 5).coerceIn(
-                                    AlarmScheduler.MIN_OFFSET_MINUTES,
-                                    AlarmScheduler.MAX_OFFSET_MINUTES,
-                                )
-                                draft = draft.copy(offsetMinutes = next)
-                            },
+                            onClick = { updateOffset(draft.offsetMinutes + 5) },
                             enabled = draft.offsetMinutes < AlarmScheduler.MAX_OFFSET_MINUTES,
                         ) { Text("+5") }
                     }
@@ -170,14 +270,14 @@ fun AlarmEditSheet(
 
             Button(
                 onClick = {
-                    onSave(
-                        draft.copy(
-                            offsetMinutes = draft.offsetMinutes.coerceIn(
-                                AlarmScheduler.MIN_OFFSET_MINUTES,
-                                AlarmScheduler.MAX_OFFSET_MINUTES,
-                            )
-                        )
+                    val finalOffset = when {
+                        offsetText.isBlank() || offsetText == "-" -> 0
+                        else -> offsetText.toIntOrNull() ?: draft.offsetMinutes
+                    }.coerceIn(
+                        AlarmScheduler.MIN_OFFSET_MINUTES,
+                        AlarmScheduler.MAX_OFFSET_MINUTES,
                     )
+                    onSave(draft.copy(offsetMinutes = finalOffset))
                 },
                 Modifier.fillMaxWidth(),
             ) {

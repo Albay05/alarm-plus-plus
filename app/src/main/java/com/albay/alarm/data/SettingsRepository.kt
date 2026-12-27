@@ -11,10 +11,12 @@ import kotlinx.serialization.json.Json
 
 private val Context.dataStore by preferencesDataStore("settings")
 
-/** Seçilen konum ve bugünün vakitleri (çevrimdışı çalışsın diye önbellek) DataStore'da tutulur. */
+/** Seçilen konum, muvakkit/ikindi ayarları ve bugünün vakitleri DataStore'da tutulur. */
 class SettingsRepository(private val context: Context) {
     private val locationKey = stringPreferencesKey("location")
     private val timesKey = stringPreferencesKey("times")
+    private val methodKey = stringPreferencesKey("calculation_method")
+    private val schoolKey = stringPreferencesKey("asr_school")
     private val json = Json { ignoreUnknownKeys = true }
 
     val location: Flow<UserLocation?> = context.dataStore.data.map { prefs ->
@@ -23,6 +25,13 @@ class SettingsRepository(private val context: Context) {
 
     val times: Flow<PrayerTimes?> = context.dataStore.data.map { prefs ->
         prefs[timesKey]?.let { runCatching { json.decodeFromString<PrayerTimes>(it) }.getOrNull() }
+    }
+
+    val config: Flow<PrayerConfig> = context.dataStore.data.map { prefs ->
+        PrayerConfig(
+            method = PrayerMethod.fromApiId(prefs[methodKey]),
+            school = AsrSchool.fromApiId(prefs[schoolKey]),
+        )
     }
 
     suspend fun save(location: UserLocation, times: PrayerTimes) {
@@ -34,5 +43,12 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun saveTimes(times: PrayerTimes) {
         context.dataStore.edit { it[timesKey] = json.encodeToString(times) }
+    }
+
+    suspend fun saveConfig(config: PrayerConfig) {
+        context.dataStore.edit {
+            it[methodKey] = config.method.apiId
+            it[schoolKey] = config.school.apiId
+        }
     }
 }

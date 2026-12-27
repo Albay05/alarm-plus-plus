@@ -4,8 +4,8 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.util.Log
 import android.os.Build
+import android.util.Log
 import com.albay.alarm.MainActivity
 import com.albay.alarm.R
 import com.albay.alarm.data.AladhanApi
@@ -15,7 +15,6 @@ import com.albay.alarm.data.AppDatabase
 import com.albay.alarm.data.LocationNotFoundException
 import com.albay.alarm.data.Prayer
 import com.albay.alarm.data.PrayerTimes
-import com.albay.alarm.data.PrayerTimesEntity
 import com.albay.alarm.data.SettingsRepository
 import com.albay.alarm.data.formatIsoDate
 import com.albay.alarm.data.isoDateAfter
@@ -27,6 +26,7 @@ import java.util.Calendar
 
 fun Prayer.nameRes(): Int = when (this) {
     Prayer.FAJR -> R.string.prayer_fajr
+    Prayer.SUNRISE -> R.string.prayer_sunrise
     Prayer.DHUHR -> R.string.prayer_dhuhr
     Prayer.ASR -> R.string.prayer_asr
     Prayer.MAGHRIB -> R.string.prayer_maghrib
@@ -58,13 +58,30 @@ object AlarmScheduler {
     const val EXTRA_TITLE = "alarm_title"
     const val EXTRA_LABEL = "alarm_label"
     const val EXTRA_SNOOZE = "alarm_snooze"
-    private const val SNOOZE_REQUEST_BASE = 1_000_000_000
-    private const val LOOKAHEAD_DAYS = 8
     const val MIN_OFFSET_MINUTES = -180
     const val MAX_OFFSET_MINUTES = 180
+    private const val SNOOZE_REQUEST_BASE = 1_000_000_000
+    private const val LOOKAHEAD_DAYS = 8
     private const val TAG = "AlarmScheduler"
 
     private val mutex = Mutex()
+
+    fun canScheduleExactAlarms(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
+        return context.getSystemService(AlarmManager::class.java)?.canScheduleExactAlarms() ?: true
+    }
+
+    fun resolveCachedTimes(
+        iso: String,
+        cachedMap: Map<String, PrayerTimes>,
+        cachedToday: PrayerTimes?,
+    ): PrayerTimes? {
+        cachedMap[iso]?.let { return it }
+        if (cachedToday?.date == iso) return cachedToday
+        return cachedMap.keys.filter { it <= iso }.maxOrNull()?.let { cachedMap[it] }
+            ?: cachedMap.values.firstOrNull()
+            ?: cachedToday
+    }
 
     /**
      * Tüm alarmları veritabanından okuyup yeniden kurar.
@@ -85,33 +102,39 @@ object AlarmScheduler {
             val prayerDao = db.prayerTimesDao()
             val settings = SettingsRepository(app)
             val location = settings.location.first()
+            val config = settings.config.first()
             val cachedToday = settings.times.first()
-            val cacheKey = location?.cacheKey()
+            val cacheKey = location?.cacheKey(config)
 
             val baseDay = Calendar.getInstance()
             val startIso = formatIsoDate(baseDay)
             val endIso = isoDateAfter(LOOKAHEAD_DAYS, baseDay)
             val cachedMap = if (cacheKey != null) {
                 prayerDao.getRange(cacheKey, startIso, endIso)
-                    .associateBy { it.date }
+                    .associate { it.date to it.toPrayerTimes() }
                     .toMutableMap()
             } else {
-                HashMap<String, PrayerTimesEntity>()
+                HashMap()
             }
             var offline = false
 
             suspend fun timesFor(day: Calendar): PrayerTimes? {
                 val iso = formatIsoDate(day)
-                cachedMap[iso]?.let { return it.toPrayerTimes() }
+                cachedMap[iso]?.takeIf { it.sunrise.isNotBlank() }?.let { return it }
 
                 if (allowNetwork && location != null && cacheKey != null && !offline) {
                     try {
-                        val fetched = AladhanApi.fetch(location, iso)
-                        val entity = fetched.toEntity(cacheKey)
-                        prayerDao.upsert(entity)
-                        cachedMap[iso] = entity
-                        if (iso == startIso) settings.saveTimes(fetched)
-                        return fetched
+                        val monthDays = AladhanApi.fetchMonth(
+                            location,
+                            day.get(Calendar.YEAR),
+                            day.get(Calendar.MONTH) + 1,
+                            config,
+                        )
+                        val upcoming = monthDays.filter { it.date >= startIso }
+                        prayerDao.upsertAll(upcoming.map { it.toEntity(cacheKey) })
+                        upcoming.forEach { cachedMap[it.date] = it }
+                        cachedMap[startIso]?.let { settings.saveTimes(it) }
+                        cachedMap[iso]?.let { return it }
                     } catch (e: Exception) {
                         offline = true
                         Log.w(TAG, "Vakit alınamadı ($iso), önbellek kullanılacak", e)
@@ -119,10 +142,7 @@ object AlarmScheduler {
                 }
 
                 if (location != null) needsNetworkSync = true
-                if (cachedToday?.date == iso) return cachedToday
-                val nearest = cachedMap.keys.filter { it <= iso }.maxOrNull()?.let { cachedMap[it] }
-                    ?: cachedMap.values.firstOrNull()
-                return nearest?.toPrayerTimes() ?: cachedToday
+                return resolveCachedTimes(iso, cachedMap, cachedToday)
             }
 
             val now = System.currentTimeMillis()
@@ -146,16 +166,17 @@ object AlarmScheduler {
     }
 
     /**
-     * WorkManager tarafından çağrılır: önümüzdeki [LOOKAHEAD_DAYS] gün için eksik namaz
-     * vakitlerini Room önbelleğine indirir ve eski kayıtları temizler.
+     * WorkManager tarafından çağrılır: önümüzdeki [LOOKAHEAD_DAYS] günü kapsayan
+     * ayları tek istekle indirip Room önbelleğine yazar.
      * Geçici ağ hatasında false döner (yeniden denenebilir).
      */
     suspend fun syncPrayerCache(context: Context): Boolean = mutex.withLock {
         val app = context.applicationContext
         val settings = SettingsRepository(app)
         val location = settings.location.first() ?: return true
+        val config = settings.config.first()
         val prayerDao = AppDatabase.get(app).prayerTimesDao()
-        val cacheKey = location.cacheKey()
+        val cacheKey = location.cacheKey(config)
         val baseDay = Calendar.getInstance()
         val today = formatIsoDate(baseDay)
         val endIso = isoDateAfter(LOOKAHEAD_DAYS, baseDay)
@@ -163,23 +184,35 @@ object AlarmScheduler {
         prayerDao.deleteBefore(today)
         prayerDao.deleteOtherKeys(cacheKey)
 
-        val existingDates = prayerDao.getRange(cacheKey, today, endIso).map { it.date }.toSet()
+        val existingDates = prayerDao.getRange(cacheKey, today, endIso)
+            .filter { it.sunrise.isNotBlank() }
+            .map { it.date }
+            .toSet()
+
+        val monthsToFetch = (0..LOOKAHEAD_DAYS)
+            .map { offset ->
+                val cal = (baseDay.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, offset) }
+                Triple(cal.get(Calendar.YEAR), cal.get(Calendar.MONTH) + 1, formatIsoDate(cal))
+            }
+            .filter { it.third !in existingDates }
+            .map { it.first to it.second }
+            .distinct()
+
         var allSucceeded = true
         var todayTimes: PrayerTimes? = null
 
-        for (offset in 0..LOOKAHEAD_DAYS) {
-            val iso = isoDateAfter(offset, baseDay)
-            if (iso in existingDates) continue
+        for ((year, month) in monthsToFetch) {
             try {
-                val fetched = AladhanApi.fetch(location, iso)
-                prayerDao.upsert(fetched.toEntity(cacheKey))
-                if (iso == today) todayTimes = fetched
+                val monthDays = AladhanApi.fetchMonth(location, year, month, config)
+                    .filter { it.date >= today }
+                prayerDao.upsertAll(monthDays.map { it.toEntity(cacheKey) })
+                monthDays.firstOrNull { it.date == today }?.let { todayTimes = it }
             } catch (e: LocationNotFoundException) {
-                Log.w(TAG, "Konum bulunamadı: $iso", e)
-                allSucceeded = true // yeniden denemenin anlamı yok
+                Log.w(TAG, "Konum bulunamadı: $year-$month", e)
+                allSucceeded = true
                 break
             } catch (e: Exception) {
-                Log.w(TAG, "Vakit önbelleği güncellenemedi: $iso", e)
+                Log.w(TAG, "Aylık vakit önbelleği güncellenemedi: $year-$month", e)
                 allSucceeded = false
                 break
             }
@@ -192,10 +225,6 @@ object AlarmScheduler {
         return allSucceeded
     }
 
-    /**
-     * Alarmın sıradaki çalmasını iptal eder. [includeSnooze] true ise ertelenmiş çalma da iptal olur.
-     * rescheduleAll false kullanır: tek seferlik alarm çalıp kapandıktan sonra erteleme hayatta kalmalı.
-     */
     fun cancel(context: Context, alarmId: Long, includeSnooze: Boolean = false) {
         val app = context.applicationContext
         val am = app.getSystemService(AlarmManager::class.java)
@@ -211,7 +240,6 @@ object AlarmScheduler {
         }
     }
 
-    /** Çalan alarmı [minutes] dakika sonraya erteler (tek seferlik, ayrı PendingIntent). */
     fun snooze(context: Context, alarmId: Long, title: String, label: String, minutes: Int) {
         val app = context.applicationContext
         val at = System.currentTimeMillis() + minutes * 60_000L
@@ -277,7 +305,6 @@ object AlarmScheduler {
         for (offset in 0..LOOKAHEAD_DAYS) {
             val day = Calendar.getInstance().apply {
                 timeInMillis = now
-
                 set(Calendar.HOUR_OF_DAY, 0)
                 set(Calendar.MINUTE, 0)
                 set(Calendar.SECOND, 0)
@@ -291,7 +318,7 @@ object AlarmScheduler {
             val minutes = when (alarm.type) {
                 AlarmType.FIXED -> alarm.hour * 60 + alarm.minute
                 AlarmType.PRAYER -> {
-                    val times = timesFor(day) ?: return null // konum/vakit yoksa kurulamaz
+                    val times = timesFor(day) ?: return null
                     val parts = times.of(alarm.prayer).split(":").mapNotNull { it.toIntOrNull() }
                     if (parts.size != 2) return null
                     parts[0] * 60 + parts[1] + alarm.offsetMinutes
@@ -302,22 +329,4 @@ object AlarmScheduler {
         }
         return null
     }
-
-    fun canScheduleExactAlarms(context: Context): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
-        return context.getSystemService(AlarmManager::class.java)?.canScheduleExactAlarms() ?: true
-    }
-
-    fun resolveCachedTimes(
-        iso: String,
-        cachedMap: Map<String, PrayerTimes>,
-        cachedToday: PrayerTimes?,
-    ): PrayerTimes? {
-        cachedMap[iso]?.let { return it }
-        if (cachedToday?.date == iso) return cachedToday
-        return cachedMap.keys.filter { it <= iso }.maxOrNull()?.let { cachedMap[it] }
-            ?: cachedMap.values.firstOrNull()
-            ?: cachedToday
-    }
-
 }
