@@ -28,10 +28,11 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,8 +48,18 @@ fun SettingsScreen(viewModel: PrayerViewModel, onBack: () -> Unit) {
     val state by viewModel.state.collectAsState()
     val context = LocalContext.current
 
-    var city by remember { mutableStateOf(state.location?.city.orEmpty()) }
-    var country by remember { mutableStateOf(state.location?.country ?: "Turkey") }
+    var city by rememberSaveable { mutableStateOf("") }
+    var country by rememberSaveable { mutableStateOf("") }
+    var userEdited by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(state.ready, state.location) {
+        if (!state.ready || userEdited) return@LaunchedEffect
+        val loc = state.location
+        if (loc != null && !loc.isGps) {
+            city = loc.city.orEmpty()
+            country = loc.country.orEmpty()
+        }
+    }
 
     val noLocationMsg = stringResource(R.string.error_gps)
     val findByGps = {
@@ -91,15 +102,17 @@ fun SettingsScreen(viewModel: PrayerViewModel, onBack: () -> Unit) {
 
             OutlinedTextField(
                 value = city,
-                onValueChange = { city = it; viewModel.clearError() },
+                onValueChange = { city = it; userEdited = true; viewModel.clearError() },
                 label = { Text(stringResource(R.string.city)) },
+                placeholder = { Text(stringResource(R.string.city_hint)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
             OutlinedTextField(
                 value = country,
-                onValueChange = { country = it; viewModel.clearError() },
+                onValueChange = { country = it; userEdited = true; viewModel.clearError() },
                 label = { Text(stringResource(R.string.country)) },
+                placeholder = { Text(stringResource(R.string.country_hint)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )

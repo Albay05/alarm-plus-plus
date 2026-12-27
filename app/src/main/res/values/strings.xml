@@ -26,7 +26,7 @@
         <item>Sun</item>
     </string-array>
     <string name="offset_minutes">Offset from prayer time (min): %1$s</string>
-    <string name="offset_hint">A negative value means before the prayer time</string>
+    <string name="offset_hint">Range: −180 to +180 min (negative = before prayer)</string>
     <string name="no_repeat">Once</string>
     <string name="every_day">Every day</string>
     <string name="pick_time">Time: %1$s</string>
@@ -54,4 +54,16 @@
     <string name="error_not_found">City not found. Check the city and country names (e.g. Istanbul, Turkey).</string>
     <string name="error_network">Couldn\'t fetch prayer times. Check your internet connection.</string>
     <string name="error_gps">Couldn\'t get your location. Make sure permission is granted and location is turned on.</string>
+    <string name="city_hint">e.g. Istanbul</string>
+    <string name="country_hint">e.g. Turkey</string>
+    <string name="alarm_deleted">Alarm deleted</string>
+    <string name="undo">Undo</string>
+    <string name="exact_alarm_banner">Exact alarm permission is off. Tap to allow it so alarms ring on time.</string>
+    <string name="next_alarm_none">No active alarms</string>
+    <string name="next_alarm_soon">Next alarm in less than a minute</string>
+    <string name="next_alarm_min">Next alarm in %1$d min</string>
+    <string name="next_alarm_hour_min">Next alarm in %1$d hr %2$d min</string>
+    <string name="next_alarm_day">Next alarm in %1$d d</string>
+    <string name="next_alarm_day_hour">Next alarm in %1$d d %2$d hr</string>
+    <string name="tomorrow_time">Tomorrow %1$s</string>
 </resources>

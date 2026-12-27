@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import android.os.Build
 import com.albay.alarm.MainActivity
 import com.albay.alarm.R
 import com.albay.alarm.data.AladhanApi
@@ -59,6 +60,8 @@ object AlarmScheduler {
     const val EXTRA_SNOOZE = "alarm_snooze"
     private const val SNOOZE_REQUEST_BASE = 1_000_000_000
     private const val LOOKAHEAD_DAYS = 8
+    const val MIN_OFFSET_MINUTES = -180
+    const val MAX_OFFSET_MINUTES = 180
     private const val TAG = "AlarmScheduler"
 
     private val mutex = Mutex()
@@ -273,6 +276,8 @@ object AlarmScheduler {
     ): Long? {
         for (offset in 0..LOOKAHEAD_DAYS) {
             val day = Calendar.getInstance().apply {
+                timeInMillis = now
+
                 set(Calendar.HOUR_OF_DAY, 0)
                 set(Calendar.MINUTE, 0)
                 set(Calendar.SECOND, 0)
@@ -297,4 +302,22 @@ object AlarmScheduler {
         }
         return null
     }
+
+    fun canScheduleExactAlarms(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
+        return context.getSystemService(AlarmManager::class.java)?.canScheduleExactAlarms() ?: true
+    }
+
+    fun resolveCachedTimes(
+        iso: String,
+        cachedMap: Map<String, PrayerTimes>,
+        cachedToday: PrayerTimes?,
+    ): PrayerTimes? {
+        cachedMap[iso]?.let { return it }
+        if (cachedToday?.date == iso) return cachedToday
+        return cachedMap.keys.filter { it <= iso }.maxOrNull()?.let { cachedMap[it] }
+            ?: cachedMap.values.firstOrNull()
+            ?: cachedToday
+    }
+
 }

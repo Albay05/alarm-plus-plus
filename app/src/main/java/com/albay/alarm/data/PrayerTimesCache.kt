@@ -6,6 +6,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
+import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "prayer_times_cache")
 data class PrayerTimesEntity(
@@ -59,4 +60,7 @@ interface PrayerTimesDao {
 
     @Query("DELETE FROM prayer_times_cache")
     suspend fun clearAll()
+
+    @Query("SELECT * FROM prayer_times_cache")
+    fun observeAll(): Flow<List<PrayerTimesEntity>>
 }

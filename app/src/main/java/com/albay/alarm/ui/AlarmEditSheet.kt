@@ -5,7 +5,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -19,6 +22,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -27,7 +31,6 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -35,8 +38,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.albay.alarm.R
+import com.albay.alarm.alarm.AlarmScheduler
 import com.albay.alarm.data.AlarmEntity
 import com.albay.alarm.data.AlarmType
 import com.albay.alarm.data.Prayer
@@ -49,7 +54,7 @@ fun AlarmEditSheet(
     onSave: (AlarmEntity) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var draft by remember { mutableStateOf(initial) }
+    var draft by remember(initial) { mutableStateOf(initial) }
     var showTimePicker by remember { mutableStateOf(false) }
 
     ModalBottomSheet(
@@ -57,7 +62,10 @@ fun AlarmEditSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
         Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 8.dp),
+            Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text(
@@ -72,7 +80,7 @@ fun AlarmEditSheet(
                     SegmentedButton(
                         selected = draft.type == type,
                         onClick = { draft = draft.copy(type = type) },
-                        shape = androidx.compose.material3.SegmentedButtonDefaults.itemShape(index, types.size),
+                        shape = SegmentedButtonDefaults.itemShape(index, types.size),
                     ) {
                         Text(
                             stringResource(
@@ -101,13 +109,32 @@ fun AlarmEditSheet(
                         }
                     }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedButton(onClick = { draft = draft.copy(offsetMinutes = draft.offsetMinutes - 5) }) { Text("−5") }
+                        OutlinedButton(
+                            onClick = {
+                                val next = (draft.offsetMinutes - 5).coerceIn(
+                                    AlarmScheduler.MIN_OFFSET_MINUTES,
+                                    AlarmScheduler.MAX_OFFSET_MINUTES,
+                                )
+                                draft = draft.copy(offsetMinutes = next)
+                            },
+                            enabled = draft.offsetMinutes > AlarmScheduler.MIN_OFFSET_MINUTES,
+                        ) { Text("−5") }
                         Text(
                             stringResource(R.string.offset_minutes, draft.offsetMinutes.toString()),
                             Modifier.weight(1f).padding(horizontal = 8.dp),
                             style = MaterialTheme.typography.bodyLarge,
+                            textAlign = TextAlign.Center,
                         )
-                        OutlinedButton(onClick = { draft = draft.copy(offsetMinutes = draft.offsetMinutes + 5) }) { Text("+5") }
+                        OutlinedButton(
+                            onClick = {
+                                val next = (draft.offsetMinutes + 5).coerceIn(
+                                    AlarmScheduler.MIN_OFFSET_MINUTES,
+                                    AlarmScheduler.MAX_OFFSET_MINUTES,
+                                )
+                                draft = draft.copy(offsetMinutes = next)
+                            },
+                            enabled = draft.offsetMinutes < AlarmScheduler.MAX_OFFSET_MINUTES,
+                        ) { Text("+5") }
                     }
                     Text(stringResource(R.string.offset_hint), style = MaterialTheme.typography.bodySmall)
                 }
@@ -141,10 +168,22 @@ fun AlarmEditSheet(
                 modifier = Modifier.fillMaxWidth(),
             )
 
-            Button(onClick = { onSave(draft) }, Modifier.fillMaxWidth()) {
+            Button(
+                onClick = {
+                    onSave(
+                        draft.copy(
+                            offsetMinutes = draft.offsetMinutes.coerceIn(
+                                AlarmScheduler.MIN_OFFSET_MINUTES,
+                                AlarmScheduler.MAX_OFFSET_MINUTES,
+                            )
+                        )
+                    )
+                },
+                Modifier.fillMaxWidth(),
+            ) {
                 Text(stringResource(R.string.save))
             }
-            Column(Modifier.padding(bottom = 16.dp)) {}
+            Spacer(Modifier.height(16.dp).navigationBarsPadding())
         }
     }
 

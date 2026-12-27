@@ -8,29 +8,107 @@ import com.albay.alarm.alarm.RescheduleWorker
 import com.albay.alarm.data.AlarmEntity
 import com.albay.alarm.data.AlarmRepository
 import com.albay.alarm.data.AppDatabase
+import com.albay.alarm.data.SettingsRepository
+import com.albay.alarm.data.formatIsoDate
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+data class AlarmListItem(
+    val alarm: AlarmEntity,
+    val nextTriggerMillis: Long?,
+)
+
+data class AlarmListUiState(
+    /** İlk yükleme bitene kadar false (boş durum metni yanıp sönmesin). */
+    val ready: Boolean = false,
+    val items: List<AlarmListItem> = emptyList(),
+    val nextEnabledTriggerMillis: Long? = null,
+    val nowMillis: Long = System.currentTimeMillis(),
+)
+
 class AlarmListViewModel(app: Application) : AndroidViewModel(app) {
-    private val repository = AlarmRepository(AppDatabase.get(app).alarmDao())
-
-    /** null = henüz yüklenmedi (boş durum metni yanıp sönmesin diye). */
-    val alarms: StateFlow<List<AlarmEntity>?> = repository.alarms
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
-
     private val appContext = app.applicationContext
+    private val db = AppDatabase.get(appContext)
+    private val repository = AlarmRepository(db.alarmDao())
+    private val prayerTimesDao = db.prayerTimesDao()
+    private val settings = SettingsRepository(appContext)
+
+    /** Dakika başlarına hizalanan hafif sayaç; ekran arka plandayken durur. */
+    private val clockTick: Flow<Long> = flow {
+        while (true) {
+            val now = System.currentTimeMillis()
+            emit(now)
+            val delayMs = 60_000L - (now % 60_000L) + 250L
+            delay(delayMs)
+        }
+    }
+
+    val uiState: StateFlow<AlarmListUiState> = combine(
+        repository.alarms,
+        settings.location,
+        settings.times,
+        prayerTimesDao.observeAll(),
+        clockTick,
+    ) { alarms, location, cachedToday, cachedEntities, now ->
+        val cacheKey = location?.cacheKey()
+        val cachedMap = if (cacheKey != null) {
+            cachedEntities
+                .filter { it.cacheKey == cacheKey }
+                .associate { it.date to it.toPrayerTimes() }
+        } else {
+            emptyMap()
+        }
+
+        val items = alarms.map { alarm ->
+            val next = AlarmScheduler.nextTrigger(alarm, now) { day ->
+                AlarmScheduler.resolveCachedTimes(formatIsoDate(day), cachedMap, cachedToday)
+            }
+            AlarmListItem(alarm = alarm, nextTriggerMillis = next)
+        }.sortedWith(
+            compareBy(
+                { it.nextTriggerMillis == null },
+                { it.nextTriggerMillis ?: Long.MAX_VALUE },
+                { it.alarm.id },
+            )
+        )
+
+        val nextEnabled = items
+            .filter { it.alarm.enabled }
+            .mapNotNull { it.nextTriggerMillis }
+            .minOrNull()
+
+        AlarmListUiState(
+            ready = true,
+            items = items,
+            nextEnabledTriggerMillis = nextEnabled,
+            nowMillis = now,
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AlarmListUiState())
 
     init {
-        // Uygulama açılınca alarmları tazele (örn. güncelleme sonrası) ve periyodik yenilemeyi garantile
+        // Uygulama açılınca alarmları önbellekten tazele ve periyodik yenilemeyi garantile
         RescheduleWorker.enqueue(appContext)
-        viewModelScope.launch { AlarmScheduler.rescheduleAll(appContext) }
+        viewModelScope.launch { AlarmScheduler.rescheduleAll(appContext, allowNetwork = false) }
     }
 
     fun save(alarm: AlarmEntity) = viewModelScope.launch {
-        repository.save(alarm)
-        AlarmScheduler.rescheduleAll(appContext)
+        val coerced = alarm.copy(
+            offsetMinutes = alarm.offsetMinutes.coerceIn(
+                AlarmScheduler.MIN_OFFSET_MINUTES,
+                AlarmScheduler.MAX_OFFSET_MINUTES,
+            )
+        )
+        if (!coerced.enabled && coerced.id != 0L) {
+            AlarmScheduler.cancel(appContext, coerced.id, includeSnooze = true)
+        }
+        repository.save(coerced)
+        AlarmScheduler.rescheduleAll(appContext, allowNetwork = false)
     }
 
     fun delete(alarm: AlarmEntity) = viewModelScope.launch {
@@ -38,9 +116,14 @@ class AlarmListViewModel(app: Application) : AndroidViewModel(app) {
         AlarmScheduler.cancel(appContext, alarm.id, includeSnooze = true)
     }
 
+    fun restore(alarm: AlarmEntity) = viewModelScope.launch {
+        repository.save(alarm)
+        AlarmScheduler.rescheduleAll(appContext, allowNetwork = false)
+    }
+
     fun setEnabled(alarm: AlarmEntity, enabled: Boolean) = viewModelScope.launch {
-        // Kullanıcı alarmı kapattıysa ertelenmiş çalma da iptal olmalı
         if (!enabled) AlarmScheduler.cancel(appContext, alarm.id, includeSnooze = true)
-        save(alarm.copy(enabled = enabled)).join()
+        repository.save(alarm.copy(enabled = enabled))
+        AlarmScheduler.rescheduleAll(appContext, allowNetwork = false)
     }
 }

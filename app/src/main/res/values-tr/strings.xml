@@ -26,7 +26,7 @@
         <item>Pz</item>
     </string-array>
     <string name="offset_minutes">Vakte göre (dk): %1$s</string>
-    <string name="offset_hint">Negatif değer vakitten önce demektir</string>
+    <string name="offset_hint">Aralık: −180 ile +180 dk (negatif = vakitten önce)</string>
     <string name="no_repeat">Bir kez</string>
     <string name="every_day">Her gün</string>
     <string name="pick_time">Saat: %1$s</string>
@@ -54,4 +54,16 @@
     <string name="error_not_found">Şehir bulunamadı. Şehir ve ülke adını (örn. Istanbul, Turkey) kontrol et.</string>
     <string name="error_network">Vakitler alınamadı. İnternet bağlantını kontrol et.</string>
     <string name="error_gps">Konum alınamadı. İzin verildiğinden ve konumun açık olduğundan emin ol.</string>
+    <string name="city_hint">örn. Istanbul</string>
+    <string name="country_hint">örn. Turkey</string>
+    <string name="alarm_deleted">Alarm silindi</string>
+    <string name="undo">Geri al</string>
+    <string name="exact_alarm_banner">Tam zamanlı alarm izni kapalı. Alarmların vaktinde çalması için izin vermek üzere dokun.</string>
+    <string name="next_alarm_none">Aktif alarm yok</string>
+    <string name="next_alarm_soon">Sonraki alarm 1 dakikadan az kaldı</string>
+    <string name="next_alarm_min">Sonraki alarm %1$d dk sonra</string>
+    <string name="next_alarm_hour_min">Sonraki alarm %1$d sa %2$d dk sonra</string>
+    <string name="next_alarm_day">Sonraki alarm %1$d gün sonra</string>
+    <string name="next_alarm_day_hour">Sonraki alarm %1$d gün %2$d sa sonra</string>
+    <string name="tomorrow_time">Yarın %1$s</string>
 </resources>
