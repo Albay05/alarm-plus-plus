@@ -15,8 +15,14 @@ interface AlarmDao {
     @Query("SELECT * FROM alarms")
     suspend fun getAll(): List<AlarmEntity>
 
+    @Query("SELECT * FROM alarms WHERE id = :id LIMIT 1")
+    suspend fun getById(id: Long): AlarmEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(alarm: AlarmEntity): Long
+
+    @Query("UPDATE alarms SET enabled = 0 WHERE id = :id AND repeatDays = 0")
+    suspend fun disableIfOneShot(id: Long)
 
     @Delete
     suspend fun delete(alarm: AlarmEntity)

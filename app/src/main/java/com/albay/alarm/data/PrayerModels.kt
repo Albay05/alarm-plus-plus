@@ -1,6 +1,9 @@
 package com.albay.alarm.data
 
 import kotlinx.serialization.Serializable
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
 
 /** Kullanıcının seçtiği konum: ya şehir+ülke ya da GPS koordinatı. */
 @Serializable
@@ -11,6 +14,13 @@ data class UserLocation(
     val lon: Double? = null,
 ) {
     val isGps: Boolean get() = lat != null && lon != null
+
+    /** Önbelleğin konum ve hesaplama yöntemiyle birebir eşleşmesi için anahtar. */
+    fun cacheKey(method: String = AladhanApi.METHOD): String = if (isGps) {
+        "gps:${"%.3f".format(Locale.US, lat)}:${"%.3f".format(Locale.US, lon)}|m:$method"
+    } else {
+        "city:${city.orEmpty().trim().lowercase(Locale.ROOT)}:${country.orEmpty().trim().lowercase(Locale.ROOT)}|m:$method"
+    }
 }
 
 /** Bir güne ait 5 vakit, "HH:mm" biçiminde. [date] = yyyy-MM-dd (önbellek tazeliği için). */
@@ -39,3 +49,11 @@ data class PrayerTimes(
         return "%02d:%02d".format(total / 60, total % 60)
     }
 }
+
+fun formatIsoDate(calendar: Calendar): String =
+    SimpleDateFormat("yyyy-MM-dd", Locale.US).format(calendar.time)
+
+fun todayIsoDate(): String = formatIsoDate(Calendar.getInstance())
+
+fun isoDateAfter(days: Int, base: Calendar = Calendar.getInstance()): String =
+    (base.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, days) }.let(::formatIsoDate)

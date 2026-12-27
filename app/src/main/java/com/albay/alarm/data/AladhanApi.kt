@@ -9,17 +9,28 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.IOException
+import java.util.concurrent.TimeUnit
 
 /** Şehir/ülke Aladhan tarafından bulunamadı (HTTP 400/404). */
 class LocationNotFoundException : IOException("location not found")
 
 object AladhanApi {
-    private const val METHOD = "13" // 13 = Diyanet İşleri Başkanlığı, Türkiye
-    private val client = OkHttpClient()
+    const val METHOD = "13" // 13 = Diyanet İşleri Başkanlığı, Türkiye
+
+    private val client = OkHttpClient.Builder()
+        .connectTimeout(5, TimeUnit.SECONDS)
+        .readTimeout(8, TimeUnit.SECONDS)
+        .callTimeout(12, TimeUnit.SECONDS)
+        .build()
+
     private val json = Json { ignoreUnknownKeys = true }
 
     /** [isoDate] = yyyy-MM-dd: o günün vakitleri istenir (alarmlar ileri tarihler için de kurulur). */
-    suspend fun fetch(location: UserLocation, isoDate: String): PrayerTimes = withContext(Dispatchers.IO) {
+    suspend fun fetch(
+        location: UserLocation,
+        isoDate: String,
+        method: String = METHOD,
+    ): PrayerTimes = withContext(Dispatchers.IO) {
         val (y, m, d) = isoDate.split("-")
         val apiDate = "$d-$m-$y" // Aladhan: dd-MM-yyyy
         val url = if (location.isGps) {
@@ -32,7 +43,7 @@ object AladhanApi {
                 .addPathSegment(apiDate)
                 .addQueryParameter("city", location.city.orEmpty())
                 .addQueryParameter("country", location.country.orEmpty())
-        }.addQueryParameter("method", METHOD).build()
+        }.addQueryParameter("method", method).build()
 
         client.newCall(Request.Builder().url(url).build()).execute().use { response ->
             if (response.code == 400 || response.code == 404) throw LocationNotFoundException()

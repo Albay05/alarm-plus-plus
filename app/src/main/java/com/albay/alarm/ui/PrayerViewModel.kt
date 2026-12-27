@@ -5,11 +5,15 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.albay.alarm.R
 import com.albay.alarm.alarm.AlarmScheduler
+import com.albay.alarm.alarm.RescheduleWorker
 import com.albay.alarm.data.AladhanApi
+import com.albay.alarm.data.AppDatabase
 import com.albay.alarm.data.LocationNotFoundException
 import com.albay.alarm.data.PrayerTimes
 import com.albay.alarm.data.SettingsRepository
 import com.albay.alarm.data.UserLocation
+import com.albay.alarm.data.toEntity
+import com.albay.alarm.data.todayIsoDate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -17,9 +21,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 data class PrayerUiState(
     /** Ayarlar DataStore'dan okunana kadar false (konum banner'ı yanıp sönmesin). */
@@ -45,7 +46,7 @@ class PrayerViewModel(private val app: Application) : AndroidViewModel(app) {
         // Uygulama açılınca: konum varsa ve önbellek bugüne ait değilse vakitleri yenile
         viewModelScope.launch {
             val location = settings.location.first() ?: return@launch
-            if (settings.times.first()?.date != today()) refresh(location, saveLocation = false)
+            if (settings.times.first()?.date != todayIsoDate()) refresh(location, saveLocation = false)
         }
     }
 
@@ -74,10 +75,22 @@ class PrayerViewModel(private val app: Application) : AndroidViewModel(app) {
         loading.value = true
         error.value = null
         try {
-            val times = AladhanApi.fetch(location, today())
-            if (saveLocation) settings.save(location, times) else settings.saveTimes(times)
-            // Konum/vakitler değişti: namaz alarmlarını yeni vakitlere göre yeniden kur
-            AlarmScheduler.rescheduleAll(app)
+            val today = todayIsoDate()
+            val times = AladhanApi.fetch(location, today)
+            val cacheKey = location.cacheKey()
+            val prayerDao = AppDatabase.get(app).prayerTimesDao()
+            if (saveLocation) {
+                settings.save(location, times)
+                prayerDao.deleteOtherKeys(cacheKey)
+            } else {
+                settings.saveTimes(times)
+            }
+            prayerDao.deleteBefore(today)
+            prayerDao.upsert(times.toEntity(cacheKey))
+
+            // Önce eldeki vakitlerle hemen kur, ileri günleri WorkManager arka planda doldursun
+            AlarmScheduler.rescheduleAll(app, allowNetwork = false, triggerSyncIfMissing = false)
+            RescheduleWorker.enqueueOneShot(app, replace = saveLocation)
         } catch (e: LocationNotFoundException) {
             error.value = app.getString(R.string.error_not_found)
         } catch (e: Exception) {
@@ -86,6 +99,4 @@ class PrayerViewModel(private val app: Application) : AndroidViewModel(app) {
             loading.value = false
         }
     }
-
-    private fun today(): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
 }
