@@ -59,6 +59,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.filled.Headphones
+import androidx.compose.material.icons.filled.MusicNote
+import com.albay.alarm.data.AudioRoute
 import com.albay.alarm.R
 import com.albay.alarm.alarm.AlarmScheduler
 import com.albay.alarm.alarm.alarmTitleText
@@ -256,30 +260,29 @@ private fun AlarmRow(
 
     Card(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Row(
-            Modifier.padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    alarmTitle(alarm),
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = contentAlpha),
-                )
-                val actualTime = if (alarm.type == AlarmType.PRAYER && item.nextTriggerMillis != null) {
-                    formatNextTrigger(context, item.nextTriggerMillis, nowMillis, dayNames)
-                } else null
-                val subtitle = listOfNotNull(actualTime, alarm.label, repeatSummary(alarm.repeatDays))
-                    .filter { it.isNotBlank() }
-                    .joinToString(" · ")
-                Text(
-                    subtitle,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = contentAlpha),
+            Text(
+                alarmTitle(alarm),
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = contentAlpha),
+            )
+            if (alarm.audioRoute == AudioRoute.HEADPHONES_ONLY) {
+                Icon(
+                    Icons.Default.Headphones,
+                    contentDescription = stringResource(R.string.badge_headphones),
+                    tint = MaterialTheme.colorScheme.primary.copy(alpha = contentAlpha),
+                    modifier = Modifier.size(18.dp),
                 )
             }
-            Switch(checked = alarm.enabled, onCheckedChange = onToggle)
-            IconButton(onClick = onDelete) {
-                Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.delete))
+            if (!alarm.soundUri.isNullOrBlank()) {
+                Icon(
+                    Icons.Default.MusicNote,
+                    contentDescription = stringResource(R.string.badge_custom_sound),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = contentAlpha),
+                    modifier = Modifier.size(18.dp),
+                )
             }
         }
     }

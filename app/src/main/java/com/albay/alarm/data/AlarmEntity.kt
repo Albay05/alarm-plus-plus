@@ -1,11 +1,16 @@
 package com.albay.alarm.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
 enum class AlarmType { FIXED, PRAYER }
 
 enum class Prayer { FAJR, SUNRISE, DHUHR, ASR, MAGHRIB, ISHA }
+
+enum class AudioRoute { DEFAULT, HEADPHONES_ONLY }
+
+enum class HeadphoneFallback { SPEAKER, VIBRATE_ONLY, SILENT_NOTIFICATION }
 
 /**
  * Tek tablo, iki tür alarm:
@@ -24,4 +29,11 @@ data class AlarmEntity(
     val prayer: Prayer = Prayer.FAJR,
     val offsetMinutes: Int = 0,
     val repeatDays: Int = 0,
+    @ColumnInfo(defaultValue = "'DEFAULT'") val audioRoute: AudioRoute = AudioRoute.DEFAULT,
+    @ColumnInfo(defaultValue = "'SPEAKER'") val headphoneFallback: HeadphoneFallback = HeadphoneFallback.SPEAKER,
+    val soundUri: String? = null,
+    @ColumnInfo(defaultValue = "''") val soundName: String = "",
+    @ColumnInfo(defaultValue = "1") val vibrate: Boolean = true,
+    @ColumnInfo(defaultValue = "10") val snoozeMinutes: Int = 10,
+    @ColumnInfo(defaultValue = "80") val volumePercent: Int = 80,
 )

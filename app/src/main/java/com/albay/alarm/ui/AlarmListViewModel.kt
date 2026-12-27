@@ -13,6 +13,7 @@ import com.albay.alarm.data.PrayerTimes
 import com.albay.alarm.data.SettingsRepository
 import com.albay.alarm.data.UserLocation
 import com.albay.alarm.data.formatIsoDate
+import com.albay.alarm.data.SoundStorage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -109,7 +110,11 @@ class AlarmListViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         RescheduleWorker.enqueue(appContext)
-        viewModelScope.launch { AlarmScheduler.rescheduleAll(appContext, allowNetwork = false) }
+        viewModelScope.launch {
+            val activeUris = db.alarmDao().getAll().mapNotNull { it.soundUri }.toSet()
+            SoundStorage.cleanupUnused(appContext, activeUris)
+            AlarmScheduler.rescheduleAll(appContext, allowNetwork = false)
+        }
     }
 
     fun save(alarm: AlarmEntity) = viewModelScope.launch {
@@ -117,7 +122,9 @@ class AlarmListViewModel(app: Application) : AndroidViewModel(app) {
             offsetMinutes = alarm.offsetMinutes.coerceIn(
                 AlarmScheduler.MIN_OFFSET_MINUTES,
                 AlarmScheduler.MAX_OFFSET_MINUTES,
-            )
+            ),
+            snoozeMinutes = alarm.snoozeMinutes.coerceIn(1, 60),
+            volumePercent = alarm.volumePercent.coerceIn(20, 100),
         )
         if (!coerced.enabled && coerced.id != 0L) {
             AlarmScheduler.cancel(appContext, coerced.id, includeSnooze = true)

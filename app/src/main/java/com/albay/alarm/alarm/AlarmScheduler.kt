@@ -12,6 +12,8 @@ import com.albay.alarm.data.AladhanApi
 import com.albay.alarm.data.AlarmEntity
 import com.albay.alarm.data.AlarmType
 import com.albay.alarm.data.AppDatabase
+import com.albay.alarm.data.AudioRoute
+import com.albay.alarm.data.HeadphoneFallback
 import com.albay.alarm.data.LocationNotFoundException
 import com.albay.alarm.data.Prayer
 import com.albay.alarm.data.PrayerTimes
@@ -46,6 +48,70 @@ fun alarmTitleText(context: Context, alarm: AlarmEntity): String = when (alarm.t
     }
 }
 
+/** Alarm tetiklenirken ve ertelenirken Intent üzerinden eksiksiz taşınan ayarlar. */
+data class AlarmRingPayload(
+    val id: Long = -1L,
+    val title: String = "",
+    val label: String = "",
+    val audioRoute: AudioRoute = AudioRoute.DEFAULT,
+    val headphoneFallback: HeadphoneFallback = HeadphoneFallback.SPEAKER,
+    val soundUri: String? = null,
+    val vibrate: Boolean = true,
+    val snoozeMinutes: Int = DEFAULT_SNOOZE_MINUTES,
+    val volumePercent: Int = DEFAULT_VOLUME_PERCENT,
+) {
+    fun writeTo(intent: Intent): Intent = intent
+        .putExtra(AlarmScheduler.EXTRA_ID, id)
+        .putExtra(AlarmScheduler.EXTRA_TITLE, title)
+        .putExtra(AlarmScheduler.EXTRA_LABEL, label)
+        .putExtra(AlarmScheduler.EXTRA_AUDIO_ROUTE, audioRoute.name)
+        .putExtra(AlarmScheduler.EXTRA_FALLBACK, headphoneFallback.name)
+        .putExtra(AlarmScheduler.EXTRA_SOUND_URI, soundUri)
+        .putExtra(AlarmScheduler.EXTRA_VIBRATE, vibrate)
+        .putExtra(AlarmScheduler.EXTRA_SNOOZE_MINUTES, snoozeMinutes)
+        .putExtra(AlarmScheduler.EXTRA_VOLUME_PERCENT, volumePercent)
+
+    companion object {
+        const val DEFAULT_SNOOZE_MINUTES = 10
+        const val DEFAULT_VOLUME_PERCENT = 80
+
+        fun fromAlarm(context: Context, alarm: AlarmEntity) = AlarmRingPayload(
+            id = alarm.id,
+            title = alarmTitleText(context, alarm),
+            label = alarm.label,
+            audioRoute = alarm.audioRoute,
+            headphoneFallback = alarm.headphoneFallback,
+            soundUri = alarm.soundUri,
+            vibrate = alarm.vibrate,
+            snoozeMinutes = alarm.snoozeMinutes.coerceIn(1, 60),
+            volumePercent = alarm.volumePercent.coerceIn(20, 100),
+        )
+
+        fun fromIntent(intent: Intent?): AlarmRingPayload {
+            if (intent == null) return AlarmRingPayload()
+            val route = intent.getStringExtra(AlarmScheduler.EXTRA_AUDIO_ROUTE)
+                ?.let { runCatching { AudioRoute.valueOf(it) }.getOrNull() }
+                ?: AudioRoute.DEFAULT
+            val fallback = intent.getStringExtra(AlarmScheduler.EXTRA_FALLBACK)
+                ?.let { runCatching { HeadphoneFallback.valueOf(it) }.getOrNull() }
+                ?: HeadphoneFallback.SPEAKER
+            return AlarmRingPayload(
+                id = intent.getLongExtra(AlarmScheduler.EXTRA_ID, -1L),
+                title = intent.getStringExtra(AlarmScheduler.EXTRA_TITLE).orEmpty(),
+                label = intent.getStringExtra(AlarmScheduler.EXTRA_LABEL).orEmpty(),
+                audioRoute = route,
+                headphoneFallback = fallback,
+                soundUri = intent.getStringExtra(AlarmScheduler.EXTRA_SOUND_URI),
+                vibrate = intent.getBooleanExtra(AlarmScheduler.EXTRA_VIBRATE, true),
+                snoozeMinutes = intent.getIntExtra(AlarmScheduler.EXTRA_SNOOZE_MINUTES, DEFAULT_SNOOZE_MINUTES)
+                    .coerceIn(1, 60),
+                volumePercent = intent.getIntExtra(AlarmScheduler.EXTRA_VOLUME_PERCENT, DEFAULT_VOLUME_PERCENT)
+                    .coerceIn(20, 100),
+            )
+        }
+    }
+}
+
 /**
  * Alarmları AlarmManager'a kurar. setAlarmClock Doze modunda bile tam zamanında çalar;
  * Android 13+ sürümünde USE_EXACT_ALARM otomatik verilir, Android 12'de SCHEDULE_EXACT_ALARM
@@ -58,6 +124,13 @@ object AlarmScheduler {
     const val EXTRA_TITLE = "alarm_title"
     const val EXTRA_LABEL = "alarm_label"
     const val EXTRA_SNOOZE = "alarm_snooze"
+    const val EXTRA_AUDIO_ROUTE = "alarm_audio_route"
+    const val EXTRA_FALLBACK = "alarm_headphone_fallback"
+    const val EXTRA_SOUND_URI = "alarm_sound_uri"
+    const val EXTRA_VIBRATE = "alarm_vibrate"
+    const val EXTRA_SNOOZE_MINUTES = "alarm_snooze_minutes"
+    const val EXTRA_VOLUME_PERCENT = "alarm_volume_percent"
+
     const val MIN_OFFSET_MINUTES = -180
     const val MAX_OFFSET_MINUTES = 180
     private const val SNOOZE_REQUEST_BASE = 1_000_000_000
@@ -83,11 +156,6 @@ object AlarmScheduler {
             ?: cachedToday
     }
 
-    /**
-     * Tüm alarmları veritabanından okuyup yeniden kurar.
-     * BroadcastReceiver'lar ANR riskini önlemek için [allowNetwork] = false kullanmalıdır;
-     * eksik vakitler varsa WorkManager tek seferlik senkronizasyonla doldurur.
-     */
     suspend fun rescheduleAll(
         context: Context,
         allowNetwork: Boolean = false,
@@ -155,7 +223,8 @@ object AlarmScheduler {
                 if (at == null) {
                     cancel(app, alarm.id)
                 } else {
-                    setClock(app, at, ringPendingIntent(app, alarm, snooze = false))
+                    val payload = AlarmRingPayload.fromAlarm(app, alarm)
+                    setClock(app, at, pendingFor(app, payload, snooze = false))
                 }
             }
         }
@@ -165,11 +234,6 @@ object AlarmScheduler {
         }
     }
 
-    /**
-     * WorkManager tarafından çağrılır: önümüzdeki [LOOKAHEAD_DAYS] günü kapsayan
-     * ayları tek istekle indirip Room önbelleğine yazar.
-     * Geçici ağ hatasında false döner (yeniden denenebilir).
-     */
     suspend fun syncPrayerCache(context: Context): Boolean = mutex.withLock {
         val app = context.applicationContext
         val settings = SettingsRepository(app)
@@ -240,10 +304,10 @@ object AlarmScheduler {
         }
     }
 
-    fun snooze(context: Context, alarmId: Long, title: String, label: String, minutes: Int) {
+    fun snooze(context: Context, payload: AlarmRingPayload, minutes: Int = payload.snoozeMinutes) {
         val app = context.applicationContext
-        val at = System.currentTimeMillis() + minutes * 60_000L
-        setClock(app, at, pendingFor(app, alarmId, title, label, snooze = true))
+        val at = System.currentTimeMillis() + minutes.coerceIn(1, 60) * 60_000L
+        setClock(app, at, pendingFor(app, payload, snooze = true))
     }
 
     private fun setClock(app: Context, at: Long, operation: PendingIntent) {
@@ -258,9 +322,6 @@ object AlarmScheduler {
         }
     }
 
-    private fun ringPendingIntent(app: Context, alarm: AlarmEntity, snooze: Boolean) =
-        pendingFor(app, alarm.id, alarmTitleText(app, alarm), alarm.label, snooze)
-
     private fun requestCodeFor(id: Long, snooze: Boolean): Int =
         if (snooze) SNOOZE_REQUEST_BASE + id.toInt() else id.toInt()
 
@@ -274,29 +335,21 @@ object AlarmScheduler {
 
     private fun pendingFor(
         app: Context,
-        id: Long,
-        title: String,
-        label: String,
+        payload: AlarmRingPayload,
         snooze: Boolean,
     ): PendingIntent {
         val intent = Intent(app, AlarmReceiver::class.java)
             .setAction(ACTION_RING)
-            .putExtra(EXTRA_ID, id)
-            .putExtra(EXTRA_TITLE, title)
-            .putExtra(EXTRA_LABEL, label)
             .putExtra(EXTRA_SNOOZE, snooze)
+        payload.writeTo(intent)
         return PendingIntent.getBroadcast(
             app,
-            requestCodeFor(id, snooze),
+            requestCodeFor(payload.id, snooze),
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
     }
 
-    /**
-     * [now]'dan sonraki ilk çalma anı (ms) ya da bulunamazsa null.
-     * repeatDays == 0: tekrar yok → bugün/yarın ilk uygun an; aksi halde seçili günlerden ilki.
-     */
     internal suspend fun nextTrigger(
         alarm: AlarmEntity,
         now: Long,

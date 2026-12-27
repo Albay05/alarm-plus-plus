@@ -14,20 +14,18 @@ class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != AlarmScheduler.ACTION_RING) return
 
-        val id = intent.getLongExtra(AlarmScheduler.EXTRA_ID, -1L)
-        val title = intent.getStringExtra(AlarmScheduler.EXTRA_TITLE).orEmpty()
-        val label = intent.getStringExtra(AlarmScheduler.EXTRA_LABEL).orEmpty()
+        val payload = AlarmRingPayload.fromIntent(intent)
         val snooze = intent.getBooleanExtra(AlarmScheduler.EXTRA_SNOOZE, false)
 
-        // Önce ses/ekran: bu en kritik kısım, veritabanı beklemeden hemen başlar
-        ContextCompat.startForegroundService(context, AlarmService.ringIntent(context, id, title, label))
+        // Önce ses/ekran: veritabanı beklemeden hemen başlar
+        ContextCompat.startForegroundService(context, AlarmService.ringIntent(context, payload))
 
         if (snooze) return // ertelenen alarm zaten işlenmişti
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                if (id != -1L) {
-                    AppDatabase.get(context).alarmDao().disableIfOneShot(id)
+                if (payload.id != -1L) {
+                    AppDatabase.get(context).alarmDao().disableIfOneShot(payload.id)
                 }
                 AlarmScheduler.rescheduleAll(context, allowNetwork = false)
             } finally {

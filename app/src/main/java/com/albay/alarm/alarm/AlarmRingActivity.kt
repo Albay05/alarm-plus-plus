@@ -22,7 +22,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -36,9 +35,8 @@ import com.albay.alarm.ui.theme.AlarmTheme
 
 /** Kilit ekranının üstünde açılan "Kapat / Ertele" ekranı. */
 class AlarmRingActivity : ComponentActivity() {
-    private var alarmId by mutableLongStateOf(-1L)
-    private var title by mutableStateOf("")
-    private var label by mutableStateOf("")
+    private var payload by mutableStateOf(AlarmRingPayload())
+    private var silentNote by mutableStateOf<String?>(null)
 
     private val stopped = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) = finish()
@@ -69,38 +67,39 @@ class AlarmRingActivity : ComponentActivity() {
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Text(
-                            title,
+                            payload.title,
                             style = MaterialTheme.typography.displayMedium,
                             textAlign = TextAlign.Center,
                         )
-                        if (label.isNotBlank()) {
+                        if (payload.label.isNotBlank()) {
                             Text(
-                                label,
+                                payload.label,
                                 style = MaterialTheme.typography.headlineSmall,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                        silentNote?.takeIf { it.isNotBlank() }?.let { note ->
+                            Text(
+                                note,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center,
                             )
                         }
                         Button(
                             onClick = {
-                                startService(AlarmService.dismissIntent(this@AlarmRingActivity, alarmId))
+                                startService(AlarmService.dismissIntent(this@AlarmRingActivity, payload.id))
                                 finish()
                             },
                             modifier = Modifier.fillMaxWidth(),
                         ) { Text(stringResource(R.string.dismiss)) }
                         OutlinedButton(
                             onClick = {
-                                startService(
-                                    AlarmService.snoozeIntent(
-                                        this@AlarmRingActivity,
-                                        alarmId,
-                                        title,
-                                        label,
-                                    )
-                                )
+                                startService(AlarmService.snoozeIntent(this@AlarmRingActivity, payload))
                                 finish()
                             },
                             modifier = Modifier.fillMaxWidth(),
-                        ) { Text(stringResource(R.string.snooze_minutes, AlarmService.SNOOZE_MINUTES)) }
+                        ) { Text(stringResource(R.string.snooze_minutes, payload.snoozeMinutes)) }
                     }
                 }
             }
@@ -119,9 +118,8 @@ class AlarmRingActivity : ComponentActivity() {
     }
 
     private fun readAlarmExtras(source: Intent?) {
-        alarmId = source?.getLongExtra(AlarmScheduler.EXTRA_ID, -1L) ?: -1L
-        title = source?.getStringExtra(AlarmScheduler.EXTRA_TITLE).orEmpty()
-        label = source?.getStringExtra(AlarmScheduler.EXTRA_LABEL).orEmpty()
+        payload = AlarmRingPayload.fromIntent(source)
+        silentNote = source?.getStringExtra(AlarmService.EXTRA_SILENT_NOTE)
     }
 
     private fun configureLockScreen() {

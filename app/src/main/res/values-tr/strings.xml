@@ -97,4 +97,36 @@
     <string name="open_settings">Ayarları aç</string>
     <string name="error_network_config_saved">Ayar kaydedildi ancak vakitler güncellenemedi. İnternet gelince yenilenecek.</string>
     <string name="clear">Temizle</string>
+    <string name="sound_section">Alarm sesi</string>
+    <string name="sound_default">Varsayılan alarm sesi</string>
+    <string name="sound_pick_file">Cihazdan seç</string>
+    <string name="sound_pick_system">Sistem sesi</string>
+    <string name="sound_reset">Varsayılana dön</string>
+    <string name="sound_preview">Dinle</string>
+    <string name="sound_stop_preview">Durdur</string>
+    <string name="sound_importing">Ses dosyası kopyalanıyor…</string>
+    <string name="sound_error_too_large">Dosya çok büyük (en fazla 20 MB).</string>
+    <string name="sound_error_invalid">Lütfen geçerli bir ses dosyası seç.</string>
+    <string name="sound_error_failed">Seçilen ses dosyası yüklenemedi.</string>
+    <string name="sound_error_no_picker">Bu cihazda sistem ses seçicisi bulunamadı.</string>
+    <string name="sound_error_preview">Önizleme oynatılamadı.</string>
+    <string name="unnamed_sound">Özel ses</string>
+    <string name="audio_route_section">Ses çıkışı</string>
+    <string name="route_default">Varsayılan</string>
+    <string name="route_headphones">Kulaklıkta çal</string>
+    <string name="headphones_connected">Kulaklık bağlı</string>
+    <string name="headphones_not_connected">Şu an kulaklık bağlı değil</string>
+    <string name="fallback_label">Kulaklık bağlı değilse</string>
+    <string name="fallback_speaker">Hoparlörden çal</string>
+    <string name="fallback_vibrate">Sadece titreşim</string>
+    <string name="fallback_silent">Sessiz bildirim</string>
+    <string name="headphone_volume">Kulaklık alarm seviyesi: %%%1$d</string>
+    <string name="vibrate_label">Titreşim</string>
+    <string name="snooze_duration">Erteleme süresi</string>
+    <string name="minutes_short">%1$d dk</string>
+    <string name="ring_fallback_vibrate">Kulaklık bağlı değildi — yalnızca titreşim</string>
+    <string name="ring_fallback_silent">Kulaklık bağlı değildi — sessiz bildirim</string>
+    <string name="badge_headphones">Kulaklık modu</string>
+    <string name="badge_custom_sound">Özel ses</string>
+
 </resources>
