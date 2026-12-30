@@ -58,6 +58,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import android.content.pm.PackageManager
+import android.os.Build
+import com.albay.alarm.data.AppThemeMode
 import com.albay.alarm.R
 import com.albay.alarm.data.AsrSchool
 import com.albay.alarm.data.CityPreset
@@ -70,6 +73,20 @@ import com.albay.alarm.data.PrayerMethod
 fun SettingsScreen(viewModel: PrayerViewModel, onBack: () -> Unit) {
     val state by viewModel.state.collectAsState()
     val context = LocalContext.current
+    val themeMode by viewModel.themeMode.collectAsState()
+    val versionName = remember(context) {
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                context.packageManager.getPackageInfo(
+                    context.packageName,
+                    PackageManager.PackageInfoFlags.of(0),
+                ).versionName
+            } else {
+                @Suppress("DEPRECATION")
+                context.packageManager.getPackageInfo(context.packageName, 0).versionName
+            }
+        }.getOrNull() ?: "1.0"
+    }
 
     var city by rememberSaveable { mutableStateOf("") }
     var country by rememberSaveable { mutableStateOf("") }
@@ -247,6 +264,11 @@ fun SettingsScreen(viewModel: PrayerViewModel, onBack: () -> Unit) {
                             }
                         }
                     }
+                    Text(
+                        stringResource(R.string.asr_school_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
 
@@ -278,6 +300,61 @@ fun SettingsScreen(viewModel: PrayerViewModel, onBack: () -> Unit) {
                             }
                         }
                     }
+                }
+            }
+            // GÖRÜNÜM
+            Card(Modifier.fillMaxWidth()) {
+                Column(
+                    Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(stringResource(R.string.appearance_section), style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        stringResource(R.string.theme_label),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    val modes = AppThemeMode.entries
+                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                        modes.forEachIndexed { index, mode ->
+                            SegmentedButton(
+                                selected = themeMode == mode,
+                                onClick = { viewModel.setThemeMode(mode) },
+                                shape = SegmentedButtonDefaults.itemShape(index, modes.size),
+                            ) {
+                                Text(
+                                    stringResource(
+                                        when (mode) {
+                                            AppThemeMode.SYSTEM -> R.string.theme_system
+                                            AppThemeMode.LIGHT -> R.string.theme_light
+                                            AppThemeMode.DARK -> R.string.theme_dark
+                                        }
+                                    ),
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // HAKKINDA
+            Card(Modifier.fillMaxWidth()) {
+                Column(
+                    Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(stringResource(R.string.about_section), style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "${stringResource(R.string.app_name)} · ${stringResource(R.string.about_version, versionName)}",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Text(
+                        stringResource(R.string.about_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
         }

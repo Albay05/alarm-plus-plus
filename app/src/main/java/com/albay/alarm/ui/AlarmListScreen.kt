@@ -18,11 +18,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Alarm
+import androidx.compose.material.icons.filled.Headphones
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -52,24 +56,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.filled.Headphones
-import androidx.compose.material.icons.filled.MusicNote
-import com.albay.alarm.data.AudioRoute
 import com.albay.alarm.R
 import com.albay.alarm.alarm.AlarmScheduler
 import com.albay.alarm.alarm.alarmTitleText
+import com.albay.alarm.alarm.nameRes
 import com.albay.alarm.data.AlarmEntity
 import com.albay.alarm.data.AlarmType
+import com.albay.alarm.data.AudioRoute
 import com.albay.alarm.data.Prayer
-import com.albay.alarm.alarm.nameRes
 import kotlinx.coroutines.launch
 import java.util.Calendar
 import kotlin.math.roundToInt
@@ -103,7 +106,6 @@ fun AlarmListScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    // Alarm bildirimi/tam ekran için Android 13+ bildirim izni; uygulama açılırken değil, alarm kurulunca istenir
     val notificationPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { /* reddedilirse alarm yine çalar, sadece bildirim görünmeyebilir */ }
@@ -144,6 +146,7 @@ fun AlarmListScreen(
                         .fillMaxWidth()
                         .padding(start = 16.dp, end = 16.dp, top = 8.dp)
                         .clickable { openExactAlarmSettings(context) },
+                    shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.errorContainer,
                         contentColor = MaterialTheme.colorScheme.onErrorContainer,
@@ -163,6 +166,11 @@ fun AlarmListScreen(
                         .fillMaxWidth()
                         .padding(start = 16.dp, end = 16.dp, top = 8.dp)
                         .clickable(onClick = onOpenSettings),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    ),
                 ) {
                     Text(
                         stringResource(R.string.pick_location_banner),
@@ -174,23 +182,73 @@ fun AlarmListScreen(
 
             when {
                 !uiState.ready -> Box(Modifier.fillMaxSize())
-                uiState.items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(
-                        stringResource(R.string.empty_alarms),
-                        textAlign = TextAlign.Center,
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
+                uiState.items.isEmpty() -> Box(
+                    Modifier.fillMaxSize().padding(32.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Icon(
+                            Icons.Default.Alarm,
+                            contentDescription = null,
+                            modifier = Modifier.size(52.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                        )
+                        Text(
+                            stringResource(R.string.empty_alarms),
+                            textAlign = TextAlign.Center,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
                 else -> {
-                    Text(
-                        text = formatNextAlarmText(context, uiState.nextEnabledTriggerMillis, uiState.nowMillis),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
-                    )
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
+                        shape = RoundedCornerShape(18.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = if (uiState.nextEnabledTriggerMillis != null) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerLow
+                            },
+                            contentColor = if (uiState.nextEnabledTriggerMillis != null) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                        ),
+                    ) {
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Icon(
+                                Icons.Default.Alarm,
+                                contentDescription = null,
+                                modifier = Modifier.size(22.dp),
+                            )
+                            Text(
+                                text = formatNextAlarmText(
+                                    context,
+                                    uiState.nextEnabledTriggerMillis,
+                                    uiState.nowMillis,
+                                ),
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                        }
+                    }
+
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 88.dp),
+                        contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 92.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         items(uiState.items, key = { it.alarm.id }) { item ->
@@ -202,21 +260,6 @@ fun AlarmListScreen(
                                     viewModel.setEnabled(item.alarm, it)
                                     if (it) ensureNotificationPermission()
                                 },
-                                onDelete = {
-                                    val removed = item.alarm
-                                    viewModel.delete(removed)
-                                    scope.launch {
-                                        snackbarHostState.currentSnackbarData?.dismiss()
-                                        val result = snackbarHostState.showSnackbar(
-                                            message = deletedMsg,
-                                            actionLabel = undoLabel,
-                                            duration = SnackbarDuration.Short,
-                                        )
-                                        if (result == SnackbarResult.ActionPerformed) {
-                                            viewModel.restore(removed)
-                                        }
-                                    }
-                                },
                             )
                         }
                     }
@@ -226,9 +269,10 @@ fun AlarmListScreen(
     }
 
     if (sheetOpen) {
+        val currentEditing = editing
         AlarmEditSheet(
-            initial = editing ?: AlarmEntity(),
-            isNew = editing == null,
+            initial = currentEditing ?: AlarmEntity(),
+            isNew = currentEditing == null,
             prayerTimes = prayerState.times,
             hasLocation = prayerState.location != null,
             onOpenSettings = {
@@ -239,6 +283,23 @@ fun AlarmListScreen(
                 viewModel.save(it)
                 sheetOpen = false
                 if (it.enabled) ensureNotificationPermission()
+            },
+            onDelete = currentEditing?.let { removed ->
+                {
+                    viewModel.delete(removed)
+                    sheetOpen = false
+                    scope.launch {
+                        snackbarHostState.currentSnackbarData?.dismiss()
+                        val result = snackbarHostState.showSnackbar(
+                            message = deletedMsg,
+                            actionLabel = undoLabel,
+                            duration = SnackbarDuration.Short,
+                        )
+                        if (result == SnackbarResult.ActionPerformed) {
+                            viewModel.restore(removed)
+                        }
+                    }
+                }
             },
             onDismiss = { sheetOpen = false },
         )
@@ -251,39 +312,93 @@ private fun AlarmRow(
     nowMillis: Long,
     onClick: () -> Unit,
     onToggle: (Boolean) -> Unit,
-    onDelete: () -> Unit,
 ) {
     val alarm = item.alarm
     val context = LocalContext.current
     val dayNames = stringArrayResource(R.array.day_names)
-    val contentAlpha = if (alarm.enabled) 1f else 0.6f
+    val contentAlpha = if (alarm.enabled) 1f else 0.55f
 
-    Card(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+    val isPrayerWithClock = alarm.type == AlarmType.PRAYER && item.nextTriggerMillis != null
+    val primaryText = when {
+        alarm.type == AlarmType.FIXED -> "%02d:%02d".format(alarm.hour, alarm.minute)
+        isPrayerWithClock -> formatClockTime(item.nextTriggerMillis!!)
+        else -> alarmTitle(alarm)
+    }
+    val dayPrefix = if (isPrayerWithClock) {
+        formatDayPrefix(context, item.nextTriggerMillis!!, nowMillis, dayNames)
+    } else {
+        null
+    }
+    val subtitle = listOfNotNull(
+        dayPrefix,
+        if (isPrayerWithClock) alarmTitle(alarm) else null,
+        alarm.label,
+        repeatSummary(alarm.repeatDays),
+    ).filter { it.isNotBlank() }.joinToString(" · ")
+
+    Card(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (alarm.enabled) {
+                MaterialTheme.colorScheme.surfaceContainerHigh
+            } else {
+                MaterialTheme.colorScheme.surfaceContainerLow
+            },
+        ),
+    ) {
         Row(
+            Modifier.padding(start = 20.dp, top = 16.dp, bottom = 16.dp, end = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(
-                alarmTitle(alarm),
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = contentAlpha),
-            )
-            if (alarm.audioRoute == AudioRoute.HEADPHONES_ONLY) {
-                Icon(
-                    Icons.Default.Headphones,
-                    contentDescription = stringResource(R.string.badge_headphones),
-                    tint = MaterialTheme.colorScheme.primary.copy(alpha = contentAlpha),
-                    modifier = Modifier.size(18.dp),
+            Column(
+                Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = primaryText,
+                        style = if (alarm.type == AlarmType.FIXED || isPrayerWithClock) {
+                            MaterialTheme.typography.displaySmall.copy(
+                                fontWeight = FontWeight.Medium,
+                                fontFeatureSettings = "tnum",
+                            )
+                        } else {
+                            MaterialTheme.typography.headlineSmall
+                        },
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = contentAlpha),
+                        maxLines = 1,
+                    )
+                    if (alarm.audioRoute == AudioRoute.HEADPHONES_ONLY) {
+                        Icon(
+                            Icons.Default.Headphones,
+                            contentDescription = stringResource(R.string.badge_headphones),
+                            tint = MaterialTheme.colorScheme.primary.copy(alpha = contentAlpha),
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                    if (!alarm.soundUri.isNullOrBlank()) {
+                        Icon(
+                            Icons.Default.MusicNote,
+                            contentDescription = stringResource(R.string.badge_custom_sound),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = contentAlpha),
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = contentAlpha),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
-            if (!alarm.soundUri.isNullOrBlank()) {
-                Icon(
-                    Icons.Default.MusicNote,
-                    contentDescription = stringResource(R.string.badge_custom_sound),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = contentAlpha),
-                    modifier = Modifier.size(18.dp),
-                )
-            }
+            Switch(checked = alarm.enabled, onCheckedChange = onToggle)
         }
     }
 }
@@ -318,22 +433,23 @@ private fun formatNextAlarmText(context: Context, nextTriggerMillis: Long?, nowM
     }
 }
 
-private fun formatNextTrigger(
+private fun formatClockTime(targetMillis: Long): String {
+    val target = Calendar.getInstance().apply { timeInMillis = targetMillis }
+    return "%02d:%02d".format(target.get(Calendar.HOUR_OF_DAY), target.get(Calendar.MINUTE))
+}
+
+private fun formatDayPrefix(
     context: Context,
     targetMillis: Long,
     nowMillis: Long,
     dayNames: Array<String>,
-): String {
-    val target = Calendar.getInstance().apply { timeInMillis = targetMillis }
-    val timeText = "%02d:%02d".format(target.get(Calendar.HOUR_OF_DAY), target.get(Calendar.MINUTE))
-    return when (val offsetDays = dayOffsetFromToday(targetMillis, nowMillis)) {
-        0 -> timeText
-        1 -> context.getString(R.string.tomorrow_time, timeText)
-        else -> {
-            val bit = (target.get(Calendar.DAY_OF_WEEK) + 5) % 7 // Pazartesi=0 ... Pazar=6
-            val dayLabel = dayNames.getOrNull(bit).orEmpty()
-            if (offsetDays > 1 && dayLabel.isNotEmpty()) "$dayLabel $timeText" else timeText
-        }
+): String? = when (dayOffsetFromToday(targetMillis, nowMillis)) {
+    0 -> null
+    1 -> context.getString(R.string.tomorrow_short)
+    else -> {
+        val target = Calendar.getInstance().apply { timeInMillis = targetMillis }
+        val bit = (target.get(Calendar.DAY_OF_WEEK) + 5) % 7
+        dayNames.getOrNull(bit)
     }
 }
 
@@ -352,8 +468,6 @@ private fun dayOffsetFromToday(targetMillis: Long, nowMillis: Long): Int {
 @Composable
 internal fun prayerName(prayer: Prayer): String = stringResource(prayer.nameRes())
 
-
-/** "07:30" veya "Akşam − 15 dk" (bildirimde kullanılanla aynı metin, tek yerde üretilir). */
 @Composable
 private fun alarmTitle(alarm: AlarmEntity): String = alarmTitleText(LocalContext.current, alarm)
 

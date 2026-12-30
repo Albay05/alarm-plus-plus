@@ -30,6 +30,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.remember
+import com.albay.alarm.data.AppThemeMode
+import com.albay.alarm.data.SettingsRepository
 import com.albay.alarm.R
 import com.albay.alarm.ui.theme.AlarmTheme
 
@@ -56,7 +61,14 @@ class AlarmRingActivity : ComponentActivity() {
         )
 
         setContent {
-            AlarmTheme {
+            val settings = remember { SettingsRepository(applicationContext) }
+            val themeMode by settings.themeMode.collectAsState(initial = AppThemeMode.SYSTEM)
+            val darkTheme = when (themeMode) {
+                AppThemeMode.SYSTEM -> isSystemInDarkTheme()
+                AppThemeMode.LIGHT -> false
+                AppThemeMode.DARK -> true
+            }
+            AlarmTheme(darkTheme = darkTheme) {
                 Surface(Modifier.fillMaxSize()) {
                     Column(
                         Modifier

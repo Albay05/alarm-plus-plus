@@ -77,8 +77,8 @@
     <string name="calculation_settings">Vakit hesaplama</string>
     <string name="calculation_method">Muvakkit (Hesaplama yöntemi)</string>
     <string name="asr_school">İkindi hesabı</string>
-    <string name="asr_standard">Standart (Şafii)</string>
-    <string name="asr_hanafi">Hanefi</string>
+    <string name="asr_standard">Asr-ı Evvel</string>
+    <string name="asr_hanafi">Asr-ı Sânî</string>
     <string name="method_diyanet">Diyanet İşleri Başkanlığı (Türkiye)</string>
     <string name="method_umm_al_qura">Umm Al-Qura (Mekke / Suudi Arabistan)</string>
     <string name="method_mwl">Dünya İslam Birliği (MWL)</string>
@@ -128,5 +128,14 @@
     <string name="ring_fallback_silent">Kulaklık bağlı değildi — sessiz bildirim</string>
     <string name="badge_headphones">Kulaklık modu</string>
     <string name="badge_custom_sound">Özel ses</string>
-
+    <string name="asr_school_hint">Türkiye\'de Diyanet takvimi ve çoğu cami Asr-ı Evvel (1 misli gölge) esasını kullanır; Asr-ı Sânî 2 misli gölge görüşüdür.</string>
+    <string name="appearance_section">Görünüm</string>
+    <string name="theme_label">Tema</string>
+    <string name="theme_system">Sistem</string>
+    <string name="theme_light">Açık</string>
+    <string name="theme_dark">Koyu</string>
+    <string name="about_section">Hakkında</string>
+    <string name="about_version">Sürüm %1$s</string>
+    <string name="about_desc">Namaz vaktine indeksli alarmlar, kulaklığa özel ses yönlendirme ve özel alarm müziği desteği.</string>
+    <string name="tomorrow_short">Yarın</string>
 </resources>

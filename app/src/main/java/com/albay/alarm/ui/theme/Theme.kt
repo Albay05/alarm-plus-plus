@@ -11,15 +11,28 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 
-// Android 12 altı için yedek renkler (yeşil tonlu, sade).
-private val LightColors = lightColorScheme(primary = Color(0xFF1B6B50))
-private val DarkColors = darkColorScheme(primary = Color(0xFF7FD8B5))
+private val LightColors = lightColorScheme(
+    primary = Color(0xFF1B6B50),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFA6F2D1),
+    onPrimaryContainer = Color(0xFF002116),
+    secondary = Color(0xFF4C6358),
+    onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFCEE9DA),
+    onSecondaryContainer = Color(0xFF092017),
+)
 
-/**
- * Uygulamanın tüm ekranlarını saran tema.
- * Android 12+ cihazlarda kullanıcının duvar kağıdından "dinamik renk" alınır,
- * eski cihazlarda yukarıdaki sabit renkler kullanılır.
- */
+private val DarkColors = darkColorScheme(
+    primary = Color(0xFF7FD8B5),
+    onPrimary = Color(0xFF003827),
+    primaryContainer = Color(0xFF00513B),
+    onPrimaryContainer = Color(0xFFA6F2D1),
+    secondary = Color(0xFFB3CCBF),
+    onSecondary = Color(0xFF1F352B),
+    secondaryContainer = Color(0xFF354B41),
+    onSecondaryContainer = Color(0xFFCEE9DA),
+)
+
 @Composable
 fun AlarmTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),

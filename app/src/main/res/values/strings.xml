@@ -77,8 +77,8 @@
     <string name="calculation_settings">Prayer calculation</string>
     <string name="calculation_method">Authority / Method</string>
     <string name="asr_school">Asr school</string>
-    <string name="asr_standard">Standard (Shafi)</string>
-    <string name="asr_hanafi">Hanafi</string>
+    <string name="asr_standard">Standard (1×)</string>
+    <string name="asr_hanafi">Hanafi (2×)</string>
     <string name="method_diyanet">Diyanet (Turkey)</string>
     <string name="method_umm_al_qura">Umm Al-Qura (Makkah)</string>
     <string name="method_mwl">Muslim World League</string>
@@ -128,4 +128,14 @@
     <string name="ring_fallback_silent">No headphones connected — silent alert</string>
     <string name="badge_headphones">Headphones mode</string>
     <string name="badge_custom_sound">Custom sound</string>
+    <string name="asr_school_hint">Diyanet and most mosques in Türkiye follow the 1× shadow (Asr-ı Evvel) method.</string>
+    <string name="appearance_section">Appearance</string>
+    <string name="theme_label">Theme</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="about_section">About</string>
+    <string name="about_version">Version %1$s</string>
+    <string name="about_desc">Prayer-time indexed alarms with optional headphone-only audio routing and custom sounds.</string>
+    <string name="tomorrow_short">Tomorrow</string>
 </resources>

@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.albay.alarm.R
 import com.albay.alarm.alarm.AlarmScheduler
 import com.albay.alarm.alarm.RescheduleWorker
+import com.albay.alarm.data.AppThemeMode
 import com.albay.alarm.data.AladhanApi
 import com.albay.alarm.data.AppDatabase
 import com.albay.alarm.data.AsrSchool
@@ -41,6 +42,13 @@ class PrayerViewModel(private val app: Application) : AndroidViewModel(app) {
     private val settings = SettingsRepository(app)
     private val loading = MutableStateFlow(false)
     private val error = MutableStateFlow<String?>(null)
+
+    val themeMode: StateFlow<AppThemeMode> = settings.themeMode
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppThemeMode.SYSTEM)
+
+    fun setThemeMode(mode: AppThemeMode) {
+        viewModelScope.launch { settings.saveThemeMode(mode) }
+    }
 
     val state: StateFlow<PrayerUiState> = combine(
         settings.location,

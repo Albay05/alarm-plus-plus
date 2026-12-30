@@ -9,14 +9,17 @@ import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
+enum class AppThemeMode { SYSTEM, LIGHT, DARK }
+
 private val Context.dataStore by preferencesDataStore("settings")
 
-/** Seçilen konum, muvakkit/ikindi ayarları ve bugünün vakitleri DataStore'da tutulur. */
+/** Seçilen konum, muvakkit/ikindi ayarları, tema ve bugünün vakitleri DataStore'da tutulur. */
 class SettingsRepository(private val context: Context) {
     private val locationKey = stringPreferencesKey("location")
     private val timesKey = stringPreferencesKey("times")
     private val methodKey = stringPreferencesKey("calculation_method")
     private val schoolKey = stringPreferencesKey("asr_school")
+    private val themeModeKey = stringPreferencesKey("theme_mode")
     private val json = Json { ignoreUnknownKeys = true }
 
     val location: Flow<UserLocation?> = context.dataStore.data.map { prefs ->
@@ -32,6 +35,12 @@ class SettingsRepository(private val context: Context) {
             method = PrayerMethod.fromApiId(prefs[methodKey]),
             school = AsrSchool.fromApiId(prefs[schoolKey]),
         )
+    }
+
+    val themeMode: Flow<AppThemeMode> = context.dataStore.data.map { prefs ->
+        prefs[themeModeKey]
+            ?.let { runCatching { AppThemeMode.valueOf(it) }.getOrNull() }
+            ?: AppThemeMode.SYSTEM
     }
 
     suspend fun save(location: UserLocation, times: PrayerTimes) {
@@ -50,5 +59,9 @@ class SettingsRepository(private val context: Context) {
             it[methodKey] = config.method.apiId
             it[schoolKey] = config.school.apiId
         }
+    }
+
+    suspend fun saveThemeMode(mode: AppThemeMode) {
+        context.dataStore.edit { it[themeModeKey] = mode.name }
     }
 }

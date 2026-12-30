@@ -13,6 +13,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import androidx.compose.material.icons.filled.Delete
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -107,6 +108,7 @@ fun AlarmEditSheet(
     onOpenSettings: () -> Unit,
     onSave: (AlarmEntity) -> Unit,
     onDismiss: () -> Unit,
+    onDelete: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -276,10 +278,28 @@ fun AlarmEditSheet(
                 .padding(horizontal = 24.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text(
-                stringResource(if (isNew) R.string.new_alarm else R.string.edit_alarm),
-                style = MaterialTheme.typography.titleLarge,
-            )
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    stringResource(if (isNew) R.string.new_alarm else R.string.edit_alarm),
+                    style = MaterialTheme.typography.titleLarge,
+                )
+                if (!isNew && onDelete != null) {
+                    IconButton(onClick = {
+                        stopPreview()
+                        onDelete()
+                    }) {
+                        Icon(
+                            Icons.Default.Delete,
+                            contentDescription = stringResource(R.string.delete),
+                            tint = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                }
+            }
 
             // Tür seçimi
             val types = AlarmType.entries
