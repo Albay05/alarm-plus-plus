@@ -26,6 +26,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.Headphones
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Card
@@ -81,6 +82,7 @@ import kotlin.math.roundToInt
 @Composable
 fun AlarmListScreen(
     prayerState: PrayerUiState,
+    methodConfigured: Boolean,
     onOpenSettings: () -> Unit,
     viewModel: AlarmListViewModel = viewModel(),
 ) {
@@ -154,6 +156,26 @@ fun AlarmListScreen(
                 ) {
                     Text(
                         stringResource(R.string.exact_alarm_banner),
+                        Modifier.padding(16.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+
+            if (prayerState.ready && !methodConfigured) {
+                Card(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, top = 8.dp)
+                        .clickable(onClick = onOpenSettings),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    ),
+                ) {
+                    Text(
+                        stringResource(R.string.authority_missing_banner),
                         Modifier.padding(16.dp),
                         style = MaterialTheme.typography.bodyMedium,
                     )
@@ -275,6 +297,7 @@ fun AlarmListScreen(
             isNew = currentEditing == null,
             prayerTimes = prayerState.times,
             hasLocation = prayerState.location != null,
+            methodConfigured = methodConfigured,
             onOpenSettings = {
                 sheetOpen = false
                 onOpenSettings()
@@ -387,6 +410,14 @@ private fun AlarmRow(
                             contentDescription = stringResource(R.string.badge_custom_sound),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = contentAlpha),
                             modifier = Modifier.size(18.dp),
+                        )
+                    }
+                    if (alarm.dismissPatternEnabled && PatternLockHelper.isValid(alarm.dismissPattern)) {
+                        Icon(
+                            Icons.Default.Lock,
+                            contentDescription = stringResource(R.string.badge_pattern),
+                            tint = MaterialTheme.colorScheme.primary.copy(alpha = contentAlpha),
+                            modifier = Modifier.size(16.dp),
                         )
                     }
                 }

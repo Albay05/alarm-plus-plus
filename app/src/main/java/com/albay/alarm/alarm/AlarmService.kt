@@ -90,6 +90,7 @@ class AlarmService : Service() {
                 } else {
                     currentPayload
                 }
+                if (!snoozePayload.snoozeEnabled) return START_NOT_STICKY
                 if (snoozePayload.id != -1L) {
                     AlarmScheduler.snooze(this, snoozePayload, snoozePayload.snoozeMinutes)
                 }
@@ -210,7 +211,7 @@ class AlarmService : Service() {
             payload.label.isNotBlank() -> payload.label
             else -> getString(R.string.alarm_ringing)
         }
-        return NotificationCompat.Builder(this, CHANNEL_ID)
+        val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle(payload.title.ifBlank { getString(R.string.app_name) })
             .setContentText(bodyText)
@@ -219,9 +220,13 @@ class AlarmService : Service() {
             .setOngoing(true)
             .setContentIntent(ringScreen)
             .setFullScreenIntent(ringScreen, true)
-            .addAction(0, getString(R.string.snooze), servicePending(ACTION_SNOOZE, 1, payload))
-            .addAction(0, getString(R.string.dismiss), servicePending(ACTION_DISMISS, 2, payload))
-            .build()
+        if (payload.snoozeEnabled) {
+            builder.addAction(0, getString(R.string.snooze), servicePending(ACTION_SNOOZE, 1, payload))
+        }
+        if (!payload.requiresPattern) {
+            builder.addAction(0, getString(R.string.dismiss), servicePending(ACTION_DISMISS, 2, payload))
+        }
+        return builder.build()
     }
 
     private fun servicePending(action: String, requestCode: Int, payload: AlarmRingPayload): PendingIntent {

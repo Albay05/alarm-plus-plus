@@ -11,9 +11,9 @@ import com.albay.alarm.data.AppDatabase
 import com.albay.alarm.data.PrayerConfig
 import com.albay.alarm.data.PrayerTimes
 import com.albay.alarm.data.SettingsRepository
+import com.albay.alarm.data.SoundStorage
 import com.albay.alarm.data.UserLocation
 import com.albay.alarm.data.formatIsoDate
-import com.albay.alarm.data.SoundStorage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -40,6 +40,7 @@ private data class CachedPrayerState(
     val location: UserLocation?,
     val config: PrayerConfig,
     val times: PrayerTimes?,
+    val methodConfigured: Boolean,
 )
 
 class AlarmListViewModel(app: Application) : AndroidViewModel(app) {
@@ -63,8 +64,14 @@ class AlarmListViewModel(app: Application) : AndroidViewModel(app) {
         settings.location,
         settings.config,
         settings.times,
-    ) { location, config, times ->
-        CachedPrayerState(location = location, config = config, times = times)
+        settings.methodConfigured,
+    ) { location, config, times, methodConfigured ->
+        CachedPrayerState(
+            location = location,
+            config = config,
+            times = times,
+            methodConfigured = methodConfigured,
+        )
     }
 
     val uiState: StateFlow<AlarmListUiState> = combine(
@@ -74,7 +81,7 @@ class AlarmListViewModel(app: Application) : AndroidViewModel(app) {
         clockTick,
     ) { alarms, prayerState, cachedEntities, now ->
         val cacheKey = prayerState.location?.cacheKey(prayerState.config)
-        val cachedMap = if (cacheKey != null) {
+        val cachedMap = if (cacheKey != null && prayerState.methodConfigured) {
             cachedEntities
                 .filter { it.cacheKey == cacheKey }
                 .associate { it.date to it.toPrayerTimes() }
@@ -83,8 +90,12 @@ class AlarmListViewModel(app: Application) : AndroidViewModel(app) {
         }
 
         val items = alarms.map { alarm ->
-            val next = AlarmScheduler.nextTrigger(alarm, now) { day ->
-                AlarmScheduler.resolveCachedTimes(formatIsoDate(day), cachedMap, prayerState.times)
+            val next = if (prayerState.methodConfigured) {
+                AlarmScheduler.nextTrigger(alarm, now) { day ->
+                    AlarmScheduler.resolveCachedTimes(formatIsoDate(day), cachedMap, prayerState.times)
+                }
+            } else {
+                AlarmScheduler.nextTrigger(alarm, now) { null }
             }
             AlarmListItem(alarm = alarm, nextTriggerMillis = next)
         }.sortedWith(
@@ -118,6 +129,7 @@ class AlarmListViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun save(alarm: AlarmEntity) = viewModelScope.launch {
+        val validPattern = alarm.dismissPatternEnabled && PatternLockHelper.isValid(alarm.dismissPattern)
         val coerced = alarm.copy(
             offsetMinutes = alarm.offsetMinutes.coerceIn(
                 AlarmScheduler.MIN_OFFSET_MINUTES,
@@ -125,6 +137,8 @@ class AlarmListViewModel(app: Application) : AndroidViewModel(app) {
             ),
             snoozeMinutes = alarm.snoozeMinutes.coerceIn(1, 60),
             volumePercent = alarm.volumePercent.coerceIn(20, 100),
+            dismissPatternEnabled = validPattern,
+            dismissPattern = if (validPattern) alarm.dismissPattern else "",
         )
         if (!coerced.enabled && coerced.id != 0L) {
             AlarmScheduler.cancel(appContext, coerced.id, includeSnooze = true)

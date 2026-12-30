@@ -13,7 +13,7 @@ enum class AppThemeMode { SYSTEM, LIGHT, DARK }
 
 private val Context.dataStore by preferencesDataStore("settings")
 
-/** Seçilen konum, muvakkit/ikindi ayarları, tema ve bugünün vakitleri DataStore'da tutulur. */
+/** Seçilen konum, hesaplama/ikindi ayarları, tema ve bugünün vakitleri DataStore'da tutulur. */
 class SettingsRepository(private val context: Context) {
     private val locationKey = stringPreferencesKey("location")
     private val timesKey = stringPreferencesKey("times")
@@ -35,6 +35,10 @@ class SettingsRepository(private val context: Context) {
             method = PrayerMethod.fromApiId(prefs[methodKey]),
             school = AsrSchool.fromApiId(prefs[schoolKey]),
         )
+    }
+
+    val methodConfigured: Flow<Boolean> = context.dataStore.data.map { prefs ->
+        prefs[methodKey] != null
     }
 
     val themeMode: Flow<AppThemeMode> = context.dataStore.data.map { prefs ->
@@ -59,6 +63,14 @@ class SettingsRepository(private val context: Context) {
             it[methodKey] = config.method.apiId
             it[schoolKey] = config.school.apiId
         }
+    }
+
+    suspend fun saveMethod(method: PrayerMethod) {
+        context.dataStore.edit { it[methodKey] = method.apiId }
+    }
+
+    suspend fun saveSchool(school: AsrSchool) {
+        context.dataStore.edit { it[schoolKey] = school.apiId }
     }
 
     suspend fun saveThemeMode(mode: AppThemeMode) {

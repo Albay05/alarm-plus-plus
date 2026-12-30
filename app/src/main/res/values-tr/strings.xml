@@ -128,7 +128,6 @@
     <string name="ring_fallback_silent">Kulaklık bağlı değildi — sessiz bildirim</string>
     <string name="badge_headphones">Kulaklık modu</string>
     <string name="badge_custom_sound">Özel ses</string>
-    <string name="asr_school_hint">Türkiye\'de Diyanet takvimi ve çoğu cami Asr-ı Evvel (1 misli gölge) esasını kullanır; Asr-ı Sânî 2 misli gölge görüşüdür.</string>
     <string name="appearance_section">Görünüm</string>
     <string name="theme_label">Tema</string>
     <string name="theme_system">Sistem</string>
@@ -138,4 +137,31 @@
     <string name="about_version">Sürüm %1$s</string>
     <string name="about_desc">Namaz vaktine indeksli alarmlar, kulaklığa özel ses yönlendirme ve özel alarm müziği desteği.</string>
     <string name="tomorrow_short">Yarın</string>
+
+    <string name="advanced_prayer_settings">Gelişmiş namaz ayarları</string>
+    <string name="authority_dialog_title">Hesaplama yöntemini seç</string>
+    <string name="authority_dialog_body">Namaz vaktine bağlı alarm kurmadan önce vakitleri hesaplayacak kurumu seç. Bunu istediğin zaman Ayarlar\'dan değiştirebilirsin.</string>
+    <string name="authority_not_selected">Seçilmedi — seçmek için dokun</string>
+    <string name="authority_missing_banner">Namaz alarmları kurmadan önce bir hesaplama yöntemi seç.</string>
+    <string name="authority_pick_action">Yöntem seç</string>
+    <string name="later">Şimdi değil</string>
+
+    <string name="snooze_enabled">Ertelemeye izin ver</string>
+    <string name="snooze_custom_label">Dakika (1–60)</string>
+
+    <string name="pattern_section">Uyanma deseni</string>
+    <string name="pattern_enable">Kapatmak için desen iste</string>
+    <string name="pattern_hint">Açıkken bildirimdeki Kapat düğmesi gizlenir; alarmı susturmak için deseni çizmen gerekir.</string>
+    <string name="pattern_configured">Desen ayarlandı (%1$d nokta)</string>
+    <string name="pattern_change">Değiştir</string>
+    <string name="pattern_setup_title">Uyanma deseni çiz</string>
+    <string name="pattern_confirm_title">Deseni onayla</string>
+    <string name="pattern_draw_hint">En az 4 noktayı birleştir.</string>
+    <string name="pattern_confirm_hint">Aynı deseni tekrar çiz.</string>
+    <string name="pattern_too_short">Lütfen en az 4 noktayı birleştir.</string>
+    <string name="pattern_mismatch">Desenler eşleşmiyor. Tekrar dene.</string>
+    <string name="pattern_start_over">Baştan çiz</string>
+    <string name="pattern_ring_title">Kapatmak için deseni çiz</string>
+    <string name="pattern_ring_wrong">Yanlış desen, tekrar dene.</string>
+    <string name="badge_pattern">Desen kilidi</string>
 </resources>

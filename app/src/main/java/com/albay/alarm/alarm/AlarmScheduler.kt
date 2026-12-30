@@ -21,6 +21,7 @@ import com.albay.alarm.data.SettingsRepository
 import com.albay.alarm.data.formatIsoDate
 import com.albay.alarm.data.isoDateAfter
 import com.albay.alarm.data.toEntity
+import com.albay.alarm.ui.PatternLockHelper
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -57,9 +58,15 @@ data class AlarmRingPayload(
     val headphoneFallback: HeadphoneFallback = HeadphoneFallback.SPEAKER,
     val soundUri: String? = null,
     val vibrate: Boolean = true,
+    val snoozeEnabled: Boolean = true,
     val snoozeMinutes: Int = DEFAULT_SNOOZE_MINUTES,
     val volumePercent: Int = DEFAULT_VOLUME_PERCENT,
+    val dismissPatternEnabled: Boolean = false,
+    val dismissPattern: String = "",
 ) {
+    val requiresPattern: Boolean
+        get() = dismissPatternEnabled && PatternLockHelper.isValid(dismissPattern)
+
     fun writeTo(intent: Intent): Intent = intent
         .putExtra(AlarmScheduler.EXTRA_ID, id)
         .putExtra(AlarmScheduler.EXTRA_TITLE, title)
@@ -68,8 +75,11 @@ data class AlarmRingPayload(
         .putExtra(AlarmScheduler.EXTRA_FALLBACK, headphoneFallback.name)
         .putExtra(AlarmScheduler.EXTRA_SOUND_URI, soundUri)
         .putExtra(AlarmScheduler.EXTRA_VIBRATE, vibrate)
+        .putExtra(AlarmScheduler.EXTRA_SNOOZE_ENABLED, snoozeEnabled)
         .putExtra(AlarmScheduler.EXTRA_SNOOZE_MINUTES, snoozeMinutes)
         .putExtra(AlarmScheduler.EXTRA_VOLUME_PERCENT, volumePercent)
+        .putExtra(AlarmScheduler.EXTRA_DISMISS_PATTERN_ENABLED, dismissPatternEnabled)
+        .putExtra(AlarmScheduler.EXTRA_DISMISS_PATTERN, dismissPattern)
 
     companion object {
         const val DEFAULT_SNOOZE_MINUTES = 10
@@ -83,8 +93,11 @@ data class AlarmRingPayload(
             headphoneFallback = alarm.headphoneFallback,
             soundUri = alarm.soundUri,
             vibrate = alarm.vibrate,
+            snoozeEnabled = alarm.snoozeEnabled,
             snoozeMinutes = alarm.snoozeMinutes.coerceIn(1, 60),
             volumePercent = alarm.volumePercent.coerceIn(20, 100),
+            dismissPatternEnabled = alarm.dismissPatternEnabled,
+            dismissPattern = alarm.dismissPattern,
         )
 
         fun fromIntent(intent: Intent?): AlarmRingPayload {
@@ -103,10 +116,13 @@ data class AlarmRingPayload(
                 headphoneFallback = fallback,
                 soundUri = intent.getStringExtra(AlarmScheduler.EXTRA_SOUND_URI),
                 vibrate = intent.getBooleanExtra(AlarmScheduler.EXTRA_VIBRATE, true),
+                snoozeEnabled = intent.getBooleanExtra(AlarmScheduler.EXTRA_SNOOZE_ENABLED, true),
                 snoozeMinutes = intent.getIntExtra(AlarmScheduler.EXTRA_SNOOZE_MINUTES, DEFAULT_SNOOZE_MINUTES)
                     .coerceIn(1, 60),
                 volumePercent = intent.getIntExtra(AlarmScheduler.EXTRA_VOLUME_PERCENT, DEFAULT_VOLUME_PERCENT)
                     .coerceIn(20, 100),
+                dismissPatternEnabled = intent.getBooleanExtra(AlarmScheduler.EXTRA_DISMISS_PATTERN_ENABLED, false),
+                dismissPattern = intent.getStringExtra(AlarmScheduler.EXTRA_DISMISS_PATTERN).orEmpty(),
             )
         }
     }
@@ -128,8 +144,11 @@ object AlarmScheduler {
     const val EXTRA_FALLBACK = "alarm_headphone_fallback"
     const val EXTRA_SOUND_URI = "alarm_sound_uri"
     const val EXTRA_VIBRATE = "alarm_vibrate"
+    const val EXTRA_SNOOZE_ENABLED = "alarm_snooze_enabled"
     const val EXTRA_SNOOZE_MINUTES = "alarm_snooze_minutes"
     const val EXTRA_VOLUME_PERCENT = "alarm_volume_percent"
+    const val EXTRA_DISMISS_PATTERN_ENABLED = "alarm_dismiss_pattern_enabled"
+    const val EXTRA_DISMISS_PATTERN = "alarm_dismiss_pattern"
 
     const val MIN_OFFSET_MINUTES = -180
     const val MAX_OFFSET_MINUTES = 180
@@ -170,6 +189,7 @@ object AlarmScheduler {
             val prayerDao = db.prayerTimesDao()
             val settings = SettingsRepository(app)
             val location = settings.location.first()
+            val methodConfigured = settings.methodConfigured.first()
             val config = settings.config.first()
             val cachedToday = settings.times.first()
             val cacheKey = location?.cacheKey(config)
@@ -190,7 +210,7 @@ object AlarmScheduler {
                 val iso = formatIsoDate(day)
                 cachedMap[iso]?.takeIf { it.sunrise.isNotBlank() }?.let { return it }
 
-                if (allowNetwork && location != null && cacheKey != null && !offline) {
+                if (allowNetwork && location != null && cacheKey != null && methodConfigured && !offline) {
                     try {
                         val monthDays = AladhanApi.fetchMonth(
                             location,
@@ -209,7 +229,7 @@ object AlarmScheduler {
                     }
                 }
 
-                if (location != null) needsNetworkSync = true
+                if (location != null && methodConfigured) needsNetworkSync = true
                 return resolveCachedTimes(iso, cachedMap, cachedToday)
             }
 
@@ -238,6 +258,7 @@ object AlarmScheduler {
         val app = context.applicationContext
         val settings = SettingsRepository(app)
         val location = settings.location.first() ?: return true
+        if (!settings.methodConfigured.first()) return true
         val config = settings.config.first()
         val prayerDao = AppDatabase.get(app).prayerTimesDao()
         val cacheKey = location.cacheKey(config)

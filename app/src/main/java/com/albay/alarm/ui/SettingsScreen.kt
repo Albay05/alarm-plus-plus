@@ -1,6 +1,8 @@
 package com.albay.alarm.ui
 
 import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -58,10 +60,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import android.content.pm.PackageManager
-import android.os.Build
-import com.albay.alarm.data.AppThemeMode
 import com.albay.alarm.R
+import com.albay.alarm.data.AppThemeMode
 import com.albay.alarm.data.AsrSchool
 import com.albay.alarm.data.CityPreset
 import com.albay.alarm.data.CityPresets
@@ -238,8 +238,16 @@ fun SettingsScreen(viewModel: PrayerViewModel, onBack: () -> Unit) {
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
                             Text(
-                                stringResource(state.config.method.nameRes()),
+                                stringResource(
+                                    if (state.methodConfigured) state.config.method.nameRes()
+                                    else R.string.authority_not_selected
+                                ),
                                 style = MaterialTheme.typography.bodyLarge,
+                                color = if (state.methodConfigured) {
+                                    MaterialTheme.colorScheme.onSurface
+                                } else {
+                                    MaterialTheme.colorScheme.primary
+                                },
                                 modifier = Modifier.weight(1f),
                             )
                             Icon(Icons.Default.KeyboardArrowDown, contentDescription = null)
@@ -264,11 +272,6 @@ fun SettingsScreen(viewModel: PrayerViewModel, onBack: () -> Unit) {
                             }
                         }
                     }
-                    Text(
-                        stringResource(R.string.asr_school_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
                 }
             }
 
@@ -302,6 +305,7 @@ fun SettingsScreen(viewModel: PrayerViewModel, onBack: () -> Unit) {
                     }
                 }
             }
+
             // GÖRÜNÜM
             Card(Modifier.fillMaxWidth()) {
                 Column(
@@ -375,7 +379,7 @@ fun SettingsScreen(viewModel: PrayerViewModel, onBack: () -> Unit) {
 
     if (showMethodPicker) {
         MethodPickerDialog(
-            selected = state.config.method,
+            selected = if (state.methodConfigured) state.config.method else null,
             onSelect = { method ->
                 showMethodPicker = false
                 viewModel.setMethod(method)
@@ -490,43 +494,55 @@ private fun CityRow(preset: CityPreset, onClick: () -> Unit) {
 }
 
 @Composable
-private fun MethodPickerDialog(
-    selected: PrayerMethod,
+internal fun MethodPickerDialog(
+    selected: PrayerMethod?,
     onSelect: (PrayerMethod) -> Unit,
     onDismiss: () -> Unit,
+    titleRes: Int = R.string.calculation_method,
+    bodyRes: Int? = null,
+    dismissTextRes: Int = R.string.cancel,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.calculation_method)) },
+        title = { Text(stringResource(titleRes)) },
         text = {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 380.dp),
-            ) {
-                items(PrayerMethod.entries, key = { it.apiId }) { method ->
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .clickable { onSelect(method) }
-                            .padding(vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(
-                            selected = method == selected,
-                            onClick = { onSelect(method) },
-                        )
-                        Text(
-                            stringResource(method.nameRes()),
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.padding(start = 8.dp),
-                        )
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (bodyRes != null) {
+                    Text(
+                        stringResource(bodyRes),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 380.dp),
+                ) {
+                    items(PrayerMethod.entries, key = { it.apiId }) { method ->
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable { onSelect(method) }
+                                .padding(vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(
+                                selected = method == selected,
+                                onClick = { onSelect(method) },
+                            )
+                            Text(
+                                stringResource(method.nameRes()),
+                                style = MaterialTheme.typography.bodyLarge,
+                                modifier = Modifier.padding(start = 8.dp),
+                            )
+                        }
                     }
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+            TextButton(onClick = onDismiss) { Text(stringResource(dismissTextRes)) }
         },
     )
 }

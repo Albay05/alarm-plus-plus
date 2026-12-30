@@ -1,67 +1,67 @@
 # Alarm++
 
-[Türkçe](#türkçe) | [English](#english)
+Alarm++ is a native Android alarm app built with Kotlin and Jetpack Compose. It supports both standard clock alarms and dynamic prayer-time indexed alarms, paired with offline caching, headphone-only audio routing, custom alarm sounds, and an optional wake-up pattern lock.
 
----
+## Features
 
-## Türkçe
+### Alarms & Scheduling
+- **Regular & prayer-time alarms** — Schedule fixed-time alarms with a looping wheel time picker, or anchor alarms to **Fajr**, **Sunrise**, **Dhuhr**, **Asr**, **Maghrib**, or **Isha**.
+- **Flexible offsets** — Set offsets from **−180 to +180 minutes** relative to the selected prayer time with quick preset chips (`−60`, `−45`, `−30`, `−15`, `0`, `+15`).
+- **Exact scheduling** — Uses `AlarmManager.setAlarmClock()` to fire reliably even in Doze mode, and surfaces an inline settings shortcut if exact alarm permission is disabled on Android 12+.
+- **Repeat & countdown** — Configure one-time, daily, or custom day-of-week repeats, view a live countdown card to the next active alarm, and undo deleted alarms via snackbar.
+- **Per-alarm snooze & vibration** — Toggle snooze on or off per alarm with custom durations (**1–60 min**, presets: `5`, `10`, `15`, `20`), and toggle vibration individually.
 
-Namaz vaktine indeksli alarmlar, kulaklığa özel ses yönlendirme ve özel alarm müziği desteği sunan sade Android alarm uygulaması.
+### Global Prayer Times & Offline Caching
+- **No silent regional default** — Prompts users on first launch to select their preferred calculation authority before creating prayer-time alarms; can be changed anytime in Settings.
+- **12 calculation methods** via the [Aladhan API](https://aladhan.com/prayer-times-api):
+    - Diyanet (Turkey)
+    - Umm Al-Qura (Makkah)
+    - Muslim World League (MWL)
+    - ISNA (North America)
+    - Egyptian General Authority
+    - University of Islamic Sciences, Karachi
+    - UOIF (France)
+    - Gulf Region
+    - Russia (SAM)
+    - Moonsighting Committee
+    - JAKIM (Malaysia)
+    - KEMENAG (Indonesia)
+- **Asr calculation option** — Choose between **Standard (1× shadow)** and **Later Asr (2× shadow)**.
+- **Global location picker** — Choose from a searchable city list, enter any city and country manually, or use GPS coordinates.
+- **Monthly offline cache** — Caches upcoming prayer times locally in Room and refreshes automatically in the background with WorkManager.
 
-### Özellikler
+### Audio Routing & Custom Sounds
+- **Headphone-only mode** — Routes alarm playback to connected wired or Bluetooth headphones via the media stream with `setPreferredDevice()` (API 28+) and applies a temporary alarm volume (**20–100%**) that is restored when the alarm stops.
+- **Live disconnect fallback** — Monitors headphone removal during playback (`AudioDeviceCallback` and `ACTION_AUDIO_BECOMING_NOISY`) and falls back to **Speaker**, **Vibrate only**, or **Silent notification**.
+- **Custom alarm audio** — Pick local audio files (up to **20 MB**, copied into internal app storage with automatic cleanup of unused files) or system alarm tones, with inline preview playback and one-tap reset.
 
-- **İndeksli (Namaz Vakti) Alarmlar:** İmsak, Güneş, Öğle, İkindi, Akşam ve Yatsı vakitlerine göre dakika farkı (`−180` / `+180` dk) ile alarm kurma, hızlı fark çipleri ve canlı saat önizlemesi.
-- **Konum ve Muvakkit Seçimi:** 81 Türkiye ili ve popüler dünya şehirlerini içeren Türkçe karaktersiz arama listesi, GPS ile konum bulma, manuel giriş, 12 farklı hesaplama yöntemi (Diyanet, Umm Al-Qura, MWL, ISNA vb.) ve Asr-ı Evvel / Asr-ı Sânî ikindi hesabı.
-- **Çevrimdışı Güvenilirlik:** Aladhan API aylık takvim uç noktasından tek istekle Room önbellekleme, `WorkManager` arka plan senkronizasyonu ve `BroadcastReceiver` içinde ağsız kurulum.
-- **Kulaklık Modu:** Kablolu, USB-C ve Bluetooth kulaklık bağlıyken alarmı medya akışı üzerinden kulaklığa yönlendirme; bağlı değilse hoparlör, yalnızca titreşim veya sessiz bildirim seçimi ve çalarken kopma koruması.
-- **Özel Alarm Sesi:** Cihazdan ses dosyası yükleme (`filesDir` içine kopyalama, maks. 20 MB), sistem zil sesi seçici ve dinleme önizlemesi.
-- **Standart Alarm Özellikleri:** Tekrar günleri, etiket, alarm bazlı titreşim ve erteleme süresi (`5 / 10 / 15 / 20` dk), sonraki alarm sayacı, silme sonrası Geri Al, Android 12 tam zamanlı alarm izin uyarısı.
-- **Dil ve Tema:** Türkçe / İngilizce yerelleştirme, Material 3 dinamik renk ve Sistem / Açık / Koyu tema seçimi.
+### Wake-Up Pattern Lock
+- **Optional dismissal lock** — Configure a 3×3 pattern (minimum 4 dots, confirmed twice on setup, automatic handling of skipped intermediate dots).
+- **Enforced on alarm ring** — When enabled, hides the notification **Dismiss** action and requires drawing the matching pattern on the lock-screen ringing activity.
 
-### Kurulum
+### Interface & Localization
+- **Material 3 themes** — Supports **System**, **Light**, and **Dark** appearance modes.
+- **Localization** — Includes English and Turkish resources (`values/strings.xml` and `values-tr/strings.xml`).
 
-1. GitHub **Releases** sayfasından en güncel `app-release.apk` dosyasını indirip Android cihazına kur.
-2. İlk kurulumda bildirim ve konum izinlerini (GPS kullanacaksan) ihtiyaca göre onayla.
-3. Uygulama içi **Ayarlar** ekranından şehrini veya GPS konumunu seçerek vakitleri indir.
+## Tech Stack
+- **Language & UI:** Kotlin, Jetpack Compose (Material 3)
+- **State & Concurrency:** ViewModel, Coroutines, StateFlow
+- **Persistence & Caching:** Room (schema v5 with migrations 1→5), DataStore Preferences, `kotlinx.serialization`
+- **Background Work & Alarms:** `AlarmManager`, Foreground Service (`mediaPlayback`), WorkManager
+- **Prayer Times Source:** Aladhan REST API (monthly calendar fetch)
+- **Minimum SDK:** Android 7.0 (API 24)
 
-### Teknik Yapı
+## Getting Started
 
-- Kotlin + Jetpack Compose + Material 3 (Edge-to-Edge)
-- Room Database (alarmlar ve aylık vakit önbelleği)
-- DataStore Preferences (konum, muvakkit, ikindi ve tema ayarları)
-- WorkManager + `AlarmManager.setAlarmClock` + Foreground Service (`mediaPlayback`)
-- OkHttp + `kotlinx.serialization` (Aladhan API)
-- Google Play Services Location (yalnızca kullanıcı GPS'e dokunduğunda)
-- Minimum Android sürümü: Android 7.0 (API 24)
+1. Clone the repository:
+   ```bash
+   git clone [https://github.com/Albay05/alarm-plus-plus.git](https://github.com/Albay05/alarm-plus-plus.git)
+   ```
+2. Open the project in **Android Studio**.
+3. Let Gradle sync, then build and run on an emulator or physical device running **Android 7.0 (API 24)** or newer.
 
----
-
-## English
-
-A clean Android alarm app featuring prayer-time indexed alarms, headphone-only audio routing, and custom alarm sounds.
-
-### Features
-
-- **Prayer-Time Indexed Alarms:** Schedule alarms relative to Fajr, Sunrise, Dhuhr, Asr, Maghrib, and Isha using minute offsets (`−180` to `+180` min), quick offset chips, and a live trigger-time preview.
-- **Location & Calculation Methods:** Searchable list of all 81 Turkish provinces and major world cities (diacritic-insensitive search), GPS lookup, manual input, 12 calculation methods (Diyanet, Umm Al-Qura, MWL, ISNA, etc.), and Standard (1× / Asr-ı Evvel) or Hanafi (2× / Asr-ı Sânî) Asr calculation.
-- **Offline Reliability:** Single-request monthly calendar caching via the Aladhan API into Room, background synchronization with `WorkManager`, and network-free scheduling inside `BroadcastReceiver`.
-- **Headphone Mode:** Routes alarm audio through the media stream to wired, USB-C, or Bluetooth headphones when connected; offers speaker, vibrate-only, or silent notification fallbacks when disconnected, plus live disconnect protection.
-- **Custom Alarm Sounds:** Import local audio files (copied safely to `filesDir`, max 20 MB), pick system ringtones, and preview sounds before saving.
-- **Core Alarm Features:** Repeat days, custom labels, per-alarm vibration and snooze duration (`5 / 10 / 15 / 20` min), next-alarm countdown, Undo after deletion, and an Android 12+ exact-alarm permission warning banner.
-- **Language & Theme:** Turkish and English localization, Material 3 dynamic colors, and System / Light / Dark theme selection.
-
-### Installation
-
-1. Download the latest `app-release.apk` from the GitHub **Releases** page and install it on your Android device.
-2. Grant notification and location permissions as needed (location is only requested if you use GPS).
-3. Open **Settings** in the app and pick your city or detect it via GPS to download prayer times.
-
-### Tech Stack
-
-- Kotlin + Jetpack Compose + Material 3 (Edge-to-Edge)
-- Room Database (alarms and monthly prayer-time cache)
-- DataStore Preferences (location, calculation method, Asr school, and theme settings)
-- WorkManager + `AlarmManager.setAlarmClock` + Foreground Service (`mediaPlayback`)
-- OkHttp + `kotlinx.serialization` (Aladhan API)
-- Google Play Services Location (invoked only when tapping GPS)
-- Minimum Android version: Android 7.0 (API 24)
+## Permissions
+- **Exact Alarms (`SCHEDULE_EXACT_ALARM` / `USE_EXACT_ALARM`)** — Required for firing alarms at the exact scheduled minute.
+- **Notifications (`POST_NOTIFICATIONS`)** — Used on Android 13+ to display ringing alarm notifications and full-screen alerts.
+- **Location (`ACCESS_COARSE_LOCATION`)** — Optional; requested only when using GPS to fetch prayer times.
+- **Network Access** — Used to fetch monthly prayer time calendars from the Aladhan API.

@@ -36,4 +36,7 @@ data class AlarmEntity(
     @ColumnInfo(defaultValue = "1") val vibrate: Boolean = true,
     @ColumnInfo(defaultValue = "10") val snoozeMinutes: Int = 10,
     @ColumnInfo(defaultValue = "80") val volumePercent: Int = 80,
+    @ColumnInfo(defaultValue = "1") val snoozeEnabled: Boolean = true,
+    @ColumnInfo(defaultValue = "0") val dismissPatternEnabled: Boolean = false,
+    @ColumnInfo(defaultValue = "''") val dismissPattern: String = "",
 )

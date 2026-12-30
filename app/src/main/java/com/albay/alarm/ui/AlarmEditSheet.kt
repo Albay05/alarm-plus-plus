@@ -13,7 +13,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import androidx.compose.material.icons.filled.Delete
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -33,12 +32,12 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AudioFile
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -60,9 +59,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -105,17 +102,20 @@ fun AlarmEditSheet(
     isNew: Boolean,
     prayerTimes: PrayerTimes?,
     hasLocation: Boolean,
+    methodConfigured: Boolean = true,
     onOpenSettings: () -> Unit,
     onSave: (AlarmEntity) -> Unit,
-    onDismiss: () -> Unit,
     onDelete: (() -> Unit)? = null,
+    onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
     var draft by remember(initial) { mutableStateOf(initial) }
     var offsetText by remember(initial) { mutableStateOf(initial.offsetMinutes.toString()) }
+    var snoozeText by remember(initial) { mutableStateOf(initial.snoozeMinutes.toString()) }
     var showTimePicker by remember { mutableStateOf(false) }
+    var showPatternSetup by remember { mutableStateOf(false) }
 
     var importingSound by remember { mutableStateOf(false) }
     var soundError by remember { mutableStateOf<String?>(null) }
@@ -320,11 +320,14 @@ fun AlarmEditSheet(
             }
 
             when (draft.type) {
-                AlarmType.FIXED -> FilledTonalButton(onClick = { showTimePicker = true }, Modifier.fillMaxWidth()) {
+                AlarmType.FIXED -> FilledTonalButton(
+                    onClick = { showTimePicker = true },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
                     Text(stringResource(R.string.pick_time, "%02d:%02d".format(draft.hour, draft.minute)))
                 }
                 AlarmType.PRAYER -> {
-                    if (!hasLocation) {
+                    if (!hasLocation || !methodConfigured) {
                         Card(
                             modifier = Modifier.fillMaxWidth(),
                             colors = CardDefaults.cardColors(
@@ -337,14 +340,22 @@ fun AlarmEditSheet(
                                 verticalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
                                 Text(
-                                    stringResource(R.string.prayer_preview_no_location),
+                                    stringResource(
+                                        if (!methodConfigured) R.string.authority_missing_banner
+                                        else R.string.prayer_preview_no_location
+                                    ),
                                     style = MaterialTheme.typography.bodyMedium,
                                 )
                                 TextButton(onClick = {
                                     stopPreview()
                                     onOpenSettings()
                                 }) {
-                                    Text(stringResource(R.string.open_settings))
+                                    Text(
+                                        stringResource(
+                                            if (!methodConfigured) R.string.authority_pick_action
+                                            else R.string.open_settings
+                                        )
+                                    )
                                 }
                             }
                         }
@@ -668,7 +679,7 @@ fun AlarmEditSheet(
 
             HorizontalDivider()
 
-            // TİTREŞİM VE ERTELEME SÜRESİ
+            // TİTREŞİM
             Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -681,22 +692,131 @@ fun AlarmEditSheet(
                 )
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            // ERTELEME
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(stringResource(R.string.snooze_enabled), style = MaterialTheme.typography.bodyLarge)
+                    Switch(
+                        checked = draft.snoozeEnabled,
+                        onCheckedChange = { draft = draft.copy(snoozeEnabled = it) },
+                    )
+                }
+                AnimatedVisibility(visible = draft.snoozeEnabled) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FlowRow(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            SNOOZE_PRESETS.forEach { min ->
+                                FilterChip(
+                                    selected = draft.snoozeMinutes == min,
+                                    onClick = {
+                                        draft = draft.copy(snoozeMinutes = min)
+                                        snoozeText = min.toString()
+                                    },
+                                    label = { Text(stringResource(R.string.minutes_short, min)) },
+                                )
+                            }
+                        }
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            OutlinedButton(
+                                onClick = {
+                                    val next = (draft.snoozeMinutes - 1).coerceIn(1, 60)
+                                    draft = draft.copy(snoozeMinutes = next)
+                                    snoozeText = next.toString()
+                                },
+                                enabled = draft.snoozeMinutes > 1,
+                            ) { Text("−1") }
+                            OutlinedTextField(
+                                value = snoozeText,
+                                onValueChange = { raw ->
+                                    if (raw.matches(Regex("^\\d{0,2}$"))) {
+                                        val parsed = raw.toIntOrNull()
+                                        if (parsed == null) {
+                                            snoozeText = raw
+                                        } else if (parsed in 1..60) {
+                                            snoozeText = raw
+                                            draft = draft.copy(snoozeMinutes = parsed)
+                                        }
+                                    }
+                                },
+                                label = { Text(stringResource(R.string.snooze_custom_label)) },
+                                singleLine = true,
+                                textStyle = MaterialTheme.typography.bodyLarge.copy(textAlign = TextAlign.Center),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                modifier = Modifier.weight(1f),
+                            )
+                            OutlinedButton(
+                                onClick = {
+                                    val next = (draft.snoozeMinutes + 1).coerceIn(1, 60)
+                                    draft = draft.copy(snoozeMinutes = next)
+                                    snoozeText = next.toString()
+                                },
+                                enabled = draft.snoozeMinutes < 60,
+                            ) { Text("+1") }
+                        }
+                    }
+                }
+            }
+
+            HorizontalDivider()
+
+            // KAPATMA DESENİ (varsayılan kapalı)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.pattern_section), style = MaterialTheme.typography.titleMedium)
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        stringResource(R.string.pattern_enable),
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Switch(
+                        checked = draft.dismissPatternEnabled,
+                        onCheckedChange = { checked ->
+                            if (checked && !PatternLockHelper.isValid(draft.dismissPattern)) {
+                                showPatternSetup = true
+                            } else {
+                                draft = draft.copy(dismissPatternEnabled = checked)
+                            }
+                        },
+                    )
+                }
                 Text(
-                    stringResource(R.string.snooze_duration),
-                    style = MaterialTheme.typography.labelLarge,
+                    stringResource(R.string.pattern_hint),
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                FlowRow(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                AnimatedVisibility(
+                    visible = draft.dismissPatternEnabled && PatternLockHelper.isValid(draft.dismissPattern)
                 ) {
-                    SNOOZE_PRESETS.forEach { min ->
-                        FilterChip(
-                            selected = draft.snoozeMinutes == min,
-                            onClick = { draft = draft.copy(snoozeMinutes = min) },
-                            label = { Text(stringResource(R.string.minutes_short, min)) },
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            stringResource(
+                                R.string.pattern_configured,
+                                PatternLockHelper.parse(draft.dismissPattern).size,
+                            ),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.primary,
                         )
+                        TextButton(onClick = { showPatternSetup = true }) {
+                            Text(stringResource(R.string.pattern_change))
+                        }
                     }
                 }
             }
@@ -711,7 +831,17 @@ fun AlarmEditSheet(
                         AlarmScheduler.MIN_OFFSET_MINUTES,
                         AlarmScheduler.MAX_OFFSET_MINUTES,
                     )
-                    onSave(draft.copy(offsetMinutes = finalOffset))
+                    val finalSnooze = (snoozeText.toIntOrNull() ?: draft.snoozeMinutes).coerceIn(1, 60)
+                    val finalPatternEnabled = draft.dismissPatternEnabled &&
+                            PatternLockHelper.isValid(draft.dismissPattern)
+                    onSave(
+                        draft.copy(
+                            offsetMinutes = finalOffset,
+                            snoozeMinutes = finalSnooze,
+                            dismissPatternEnabled = finalPatternEnabled,
+                            dismissPattern = if (finalPatternEnabled) draft.dismissPattern else "",
+                        )
+                    )
                 },
                 enabled = !importingSound,
                 modifier = Modifier.fillMaxWidth(),
@@ -723,19 +853,29 @@ fun AlarmEditSheet(
     }
 
     if (showTimePicker) {
-        val state = rememberTimePickerState(initialHour = draft.hour, initialMinute = draft.minute, is24Hour = true)
-        AlertDialog(
-            onDismissRequest = { showTimePicker = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    draft = draft.copy(hour = state.hour, minute = state.minute)
-                    showTimePicker = false
-                }) { Text(stringResource(R.string.ok)) }
+        WheelTimePickerDialog(
+            initialHour = draft.hour,
+            initialMinute = draft.minute,
+            onConfirm = { h, m ->
+                draft = draft.copy(hour = h, minute = m)
+                showTimePicker = false
             },
-            dismissButton = {
-                TextButton(onClick = { showTimePicker = false }) { Text(stringResource(R.string.cancel)) }
+            onDismiss = { showTimePicker = false },
+        )
+    }
+
+    if (showPatternSetup) {
+        PatternSetupDialog(
+            onSaved = { encoded ->
+                draft = draft.copy(dismissPatternEnabled = true, dismissPattern = encoded)
+                showPatternSetup = false
             },
-            text = { TimePicker(state = state) },
+            onDismiss = {
+                if (!PatternLockHelper.isValid(draft.dismissPattern)) {
+                    draft = draft.copy(dismissPatternEnabled = false)
+                }
+                showPatternSetup = false
+            },
         )
     }
 }

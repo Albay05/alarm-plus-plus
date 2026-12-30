@@ -77,8 +77,8 @@
     <string name="calculation_settings">Prayer calculation</string>
     <string name="calculation_method">Authority / Method</string>
     <string name="asr_school">Asr school</string>
-    <string name="asr_standard">Standard (1×)</string>
-    <string name="asr_hanafi">Hanafi (2×)</string>
+    <string name="asr_standard">Standard (1× shadow)</string>
+    <string name="asr_hanafi">Later Asr (2× shadow)</string>
     <string name="method_diyanet">Diyanet (Turkey)</string>
     <string name="method_umm_al_qura">Umm Al-Qura (Makkah)</string>
     <string name="method_mwl">Muslim World League</string>
@@ -128,7 +128,6 @@
     <string name="ring_fallback_silent">No headphones connected — silent alert</string>
     <string name="badge_headphones">Headphones mode</string>
     <string name="badge_custom_sound">Custom sound</string>
-    <string name="asr_school_hint">Diyanet and most mosques in Türkiye follow the 1× shadow (Asr-ı Evvel) method.</string>
     <string name="appearance_section">Appearance</string>
     <string name="theme_label">Theme</string>
     <string name="theme_system">System</string>
@@ -138,4 +137,31 @@
     <string name="about_version">Version %1$s</string>
     <string name="about_desc">Prayer-time indexed alarms with optional headphone-only audio routing and custom sounds.</string>
     <string name="tomorrow_short">Tomorrow</string>
+
+    <string name="advanced_prayer_settings">Advanced prayer settings</string>
+    <string name="authority_dialog_title">Choose calculation method</string>
+    <string name="authority_dialog_body">Select the authority used to calculate prayer times before creating prayer-based alarms. You can change this anytime in Settings.</string>
+    <string name="authority_not_selected">Not selected — tap to choose</string>
+    <string name="authority_missing_banner">Choose a prayer calculation method before setting prayer-time alarms.</string>
+    <string name="authority_pick_action">Choose method</string>
+    <string name="later">Not now</string>
+
+    <string name="snooze_enabled">Allow snooze</string>
+    <string name="snooze_custom_label">Minutes (1–60)</string>
+
+    <string name="pattern_section">Wake-up pattern</string>
+    <string name="pattern_enable">Require pattern to dismiss</string>
+    <string name="pattern_hint">When enabled, the notification Dismiss button is hidden and you must draw the pattern to stop the alarm.</string>
+    <string name="pattern_configured">Pattern set (%1$d dots)</string>
+    <string name="pattern_change">Change</string>
+    <string name="pattern_setup_title">Draw wake-up pattern</string>
+    <string name="pattern_confirm_title">Confirm pattern</string>
+    <string name="pattern_draw_hint">Connect at least 4 dots.</string>
+    <string name="pattern_confirm_hint">Draw the same pattern again.</string>
+    <string name="pattern_too_short">Please connect at least 4 dots.</string>
+    <string name="pattern_mismatch">Patterns don\'t match. Try again.</string>
+    <string name="pattern_start_over">Start over</string>
+    <string name="pattern_ring_title">Draw pattern to dismiss</string>
+    <string name="pattern_ring_wrong">Wrong pattern, try again.</string>
+    <string name="badge_pattern">Pattern lock</string>
 </resources>

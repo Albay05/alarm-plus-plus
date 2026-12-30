@@ -6,9 +6,9 @@ import androidx.lifecycle.viewModelScope
 import com.albay.alarm.R
 import com.albay.alarm.alarm.AlarmScheduler
 import com.albay.alarm.alarm.RescheduleWorker
-import com.albay.alarm.data.AppThemeMode
 import com.albay.alarm.data.AladhanApi
 import com.albay.alarm.data.AppDatabase
+import com.albay.alarm.data.AppThemeMode
 import com.albay.alarm.data.AsrSchool
 import com.albay.alarm.data.CityPreset
 import com.albay.alarm.data.LocationNotFoundException
@@ -29,13 +29,21 @@ import kotlinx.coroutines.launch
 import java.util.Calendar
 
 data class PrayerUiState(
-    /** Ayarlar DataStore'dan okunana kadar false (konum banner'ı yanıp sönmesin). */
+    /** Ayarlar DataStore'dan okunana kadar false (banner ve diyalog yanıp sönmesin). */
     val ready: Boolean = false,
     val location: UserLocation? = null,
     val config: PrayerConfig = PrayerConfig(),
+    val methodConfigured: Boolean = true,
     val times: PrayerTimes? = null,
     val loading: Boolean = false,
     val error: String? = null,
+)
+
+private data class StoredPrayerSettings(
+    val location: UserLocation?,
+    val config: PrayerConfig,
+    val times: PrayerTimes?,
+    val methodConfigured: Boolean,
 )
 
 class PrayerViewModel(private val app: Application) : AndroidViewModel(app) {
@@ -46,22 +54,42 @@ class PrayerViewModel(private val app: Application) : AndroidViewModel(app) {
     val themeMode: StateFlow<AppThemeMode> = settings.themeMode
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppThemeMode.SYSTEM)
 
-    fun setThemeMode(mode: AppThemeMode) {
-        viewModelScope.launch { settings.saveThemeMode(mode) }
-    }
+    val methodConfigured: StateFlow<Boolean> = settings.methodConfigured
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
 
-    val state: StateFlow<PrayerUiState> = combine(
+    private val storedSettings = combine(
         settings.location,
         settings.config,
         settings.times,
+        settings.methodConfigured,
+    ) { location, config, times, methodConfigured ->
+        StoredPrayerSettings(
+            location = location,
+            config = config,
+            times = times,
+            methodConfigured = methodConfigured,
+        )
+    }
+
+    val state: StateFlow<PrayerUiState> = combine(
+        storedSettings,
         loading,
         error,
-    ) { location, config, times, loading, error ->
-        PrayerUiState(true, location, config, times, loading, error)
+    ) { stored, loading, error ->
+        PrayerUiState(
+            ready = true,
+            location = stored.location,
+            config = stored.config,
+            methodConfigured = stored.methodConfigured,
+            times = stored.times,
+            loading = loading,
+            error = error,
+        )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PrayerUiState())
 
     init {
         viewModelScope.launch {
+            if (!settings.methodConfigured.first()) return@launch
             val location = settings.location.first() ?: return@launch
             val config = settings.config.first()
             val cached = settings.times.first()
@@ -71,6 +99,10 @@ class PrayerViewModel(private val app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun setThemeMode(mode: AppThemeMode) {
+        viewModelScope.launch { settings.saveThemeMode(mode) }
+    }
+
     fun setCity(city: String, country: String) {
         val c = city.trim()
         if (c.isEmpty()) {
@@ -78,6 +110,10 @@ class PrayerViewModel(private val app: Application) : AndroidViewModel(app) {
             return
         }
         viewModelScope.launch {
+            if (!settings.methodConfigured.first()) {
+                error.value = app.getString(R.string.authority_missing_banner)
+                return@launch
+            }
             val config = settings.config.first()
             refresh(
                 UserLocation(city = c, country = country.trim()),
@@ -90,6 +126,10 @@ class PrayerViewModel(private val app: Application) : AndroidViewModel(app) {
 
     fun setCityPreset(preset: CityPreset) {
         viewModelScope.launch {
+            if (!settings.methodConfigured.first()) {
+                error.value = app.getString(R.string.authority_missing_banner)
+                return@launch
+            }
             val config = settings.config.first()
             refresh(
                 UserLocation(
@@ -106,6 +146,10 @@ class PrayerViewModel(private val app: Application) : AndroidViewModel(app) {
 
     fun setGps(lat: Double, lon: Double) {
         viewModelScope.launch {
+            if (!settings.methodConfigured.first()) {
+                error.value = app.getString(R.string.authority_missing_banner)
+                return@launch
+            }
             val config = settings.config.first()
             refresh(UserLocation(lat = lat, lon = lon), config, saveLocation = true, configChanged = false)
         }
@@ -113,9 +157,11 @@ class PrayerViewModel(private val app: Application) : AndroidViewModel(app) {
 
     fun setMethod(method: PrayerMethod) {
         viewModelScope.launch {
+            val configured = settings.methodConfigured.first()
             val current = settings.config.first()
-            if (current.method == method) return@launch
-            applyConfig(current.copy(method = method))
+            if (configured && current.method == method) return@launch
+            settings.saveMethod(method)
+            onConfigUpdated(current.copy(method = method), methodConfigured = true)
         }
     }
 
@@ -123,7 +169,9 @@ class PrayerViewModel(private val app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val current = settings.config.first()
             if (current.school == school) return@launch
-            applyConfig(current.copy(school = school))
+            settings.saveSchool(school)
+            val configured = settings.methodConfigured.first()
+            onConfigUpdated(current.copy(school = school), methodConfigured = configured)
         }
     }
 
@@ -135,10 +183,10 @@ class PrayerViewModel(private val app: Application) : AndroidViewModel(app) {
         error.value = null
     }
 
-    private suspend fun applyConfig(newConfig: PrayerConfig) {
-        settings.saveConfig(newConfig)
+    private suspend fun onConfigUpdated(newConfig: PrayerConfig, methodConfigured: Boolean) {
         val location = settings.location.first()
-        if (location == null) {
+        if (location == null || !methodConfigured) {
+            if (methodConfigured) error.value = null
             AlarmScheduler.rescheduleAll(app, allowNetwork = false)
             return
         }
