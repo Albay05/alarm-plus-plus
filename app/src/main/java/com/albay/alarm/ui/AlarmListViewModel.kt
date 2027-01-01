@@ -22,10 +22,12 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.util.Calendar
 
 data class AlarmListItem(
     val alarm: AlarmEntity,
     val nextTriggerMillis: Long?,
+    val isNextSkipped: Boolean = false,
 )
 
 data class AlarmListUiState(
@@ -89,15 +91,35 @@ class AlarmListViewModel(app: Application) : AndroidViewModel(app) {
             emptyMap()
         }
 
-        val items = alarms.map { alarm ->
-            val next = if (prayerState.methodConfigured) {
-                AlarmScheduler.nextTrigger(alarm, now) { day ->
-                    AlarmScheduler.resolveCachedTimes(formatIsoDate(day), cachedMap, prayerState.times)
-                }
+        val resolveTimes: suspend (Calendar) -> PrayerTimes? = { day ->
+            if (prayerState.methodConfigured) {
+                AlarmScheduler.resolveCachedTimes(formatIsoDate(day), cachedMap, prayerState.times)
             } else {
-                AlarmScheduler.nextTrigger(alarm, now) { null }
+                null
             }
-            AlarmListItem(alarm = alarm, nextTriggerMillis = next)
+        }
+
+        val items = alarms.map { alarm ->
+            val next = AlarmScheduler.nextTrigger(alarm, now, resolveTimes)
+            val hasSkipCandidate = alarm.enabled &&
+                    alarm.repeatDays != 0 &&
+                    !alarm.skippedDate.isNullOrBlank()
+            val isNextSkipped = if (hasSkipCandidate) {
+                val unskippedNext = AlarmScheduler.nextTrigger(
+                    alarm.copy(skippedDate = null),
+                    now,
+                    resolveTimes,
+                )
+                unskippedNext != null &&
+                        formatIsoDate(Calendar.getInstance().apply { timeInMillis = unskippedNext }) == alarm.skippedDate
+            } else {
+                false
+            }
+            AlarmListItem(
+                alarm = alarm,
+                nextTriggerMillis = next,
+                isNextSkipped = isNextSkipped,
+            )
         }.sortedWith(
             compareBy(
                 { it.nextTriggerMillis == null },
@@ -130,6 +152,7 @@ class AlarmListViewModel(app: Application) : AndroidViewModel(app) {
 
     fun save(alarm: AlarmEntity) = viewModelScope.launch {
         val validPattern = alarm.dismissPatternEnabled && PatternLockHelper.isValid(alarm.dismissPattern)
+        val keepSkip = alarm.enabled && alarm.repeatDays != 0
         val coerced = alarm.copy(
             offsetMinutes = alarm.offsetMinutes.coerceIn(
                 AlarmScheduler.MIN_OFFSET_MINUTES,
@@ -139,6 +162,7 @@ class AlarmListViewModel(app: Application) : AndroidViewModel(app) {
             volumePercent = alarm.volumePercent.coerceIn(20, 100),
             dismissPatternEnabled = validPattern,
             dismissPattern = if (validPattern) alarm.dismissPattern else "",
+            skippedDate = if (keepSkip) alarm.skippedDate else null,
         )
         if (!coerced.enabled && coerced.id != 0L) {
             AlarmScheduler.cancel(appContext, coerced.id, includeSnooze = true)
@@ -157,9 +181,17 @@ class AlarmListViewModel(app: Application) : AndroidViewModel(app) {
         AlarmScheduler.rescheduleAll(appContext, allowNetwork = false)
     }
 
+    fun skipNext(alarm: AlarmEntity, triggerMillis: Long) = viewModelScope.launch {
+        val cal = Calendar.getInstance().apply { timeInMillis = triggerMillis }
+        val skippedIso = formatIsoDate(cal)
+        AlarmScheduler.cancel(appContext, alarm.id, includeSnooze = true)
+        repository.save(alarm.copy(enabled = true, skippedDate = skippedIso))
+        AlarmScheduler.rescheduleAll(appContext, allowNetwork = false)
+    }
+
     fun setEnabled(alarm: AlarmEntity, enabled: Boolean) = viewModelScope.launch {
         if (!enabled) AlarmScheduler.cancel(appContext, alarm.id, includeSnooze = true)
-        repository.save(alarm.copy(enabled = enabled))
+        repository.save(alarm.copy(enabled = enabled, skippedDate = null))
         AlarmScheduler.rescheduleAll(appContext, allowNetwork = false)
     }
 }

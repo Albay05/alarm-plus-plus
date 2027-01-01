@@ -17,6 +17,7 @@ enum class HeadphoneFallback { SPEAKER, VIBRATE_ONLY, SILENT_NOTIFICATION }
  * - FIXED: [hour]:[minute] saatinde çalar.
  * - PRAYER: [prayer] vaktinden [offsetMinutes] dakika sonra çalar (negatif = önce).
  * [repeatDays]: bit maskesi, bit 0 = Pazartesi ... bit 6 = Pazar. 0 = tekrar yok.
+ * [skippedDate]: tekrar eden alarmın bir sonraki atlanacak çalma tarihi (YYYY-MM-DD).
  */
 @Entity(tableName = "alarms")
 data class AlarmEntity(
@@ -39,4 +40,5 @@ data class AlarmEntity(
     @ColumnInfo(defaultValue = "1") val snoozeEnabled: Boolean = true,
     @ColumnInfo(defaultValue = "0") val dismissPatternEnabled: Boolean = false,
     @ColumnInfo(defaultValue = "''") val dismissPattern: String = "",
+    val skippedDate: String? = null,
 )

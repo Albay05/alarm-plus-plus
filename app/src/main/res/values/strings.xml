@@ -133,9 +133,6 @@
     <string name="theme_system">System</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
-    <string name="about_section">About</string>
-    <string name="about_version">Version %1$s</string>
-    <string name="about_desc">Prayer-time indexed alarms with optional headphone-only audio routing and custom sounds.</string>
     <string name="tomorrow_short">Tomorrow</string>
 
     <string name="advanced_prayer_settings">Advanced prayer settings</string>
@@ -164,4 +161,12 @@
     <string name="pattern_ring_title">Draw pattern to dismiss</string>
     <string name="pattern_ring_wrong">Wrong pattern, try again.</string>
     <string name="badge_pattern">Pattern lock</string>
+
+    <string name="today_time">Today %1$s</string>
+    <string name="skip_dialog_title">Repeating alarm</string>
+    <string name="skip_dialog_body">Skip only the %1$s alarm, or turn off this repeating alarm?</string>
+    <string name="skip_only_next">Skip next only</string>
+    <string name="turn_off_completely">Turn off repeating</string>
+    <string name="alarm_skipped_next">Skipped · Next: %1$s</string>
+    <string name="alarm_skipped_short">Next alarm skipped</string>
 </resources>

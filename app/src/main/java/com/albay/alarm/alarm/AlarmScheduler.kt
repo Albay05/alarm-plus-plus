@@ -376,6 +376,7 @@ object AlarmScheduler {
         now: Long,
         timesFor: suspend (Calendar) -> PrayerTimes?,
     ): Long? {
+        val skipped = alarm.skippedDate?.takeIf { it.isNotBlank() }
         for (offset in 0..LOOKAHEAD_DAYS) {
             val day = Calendar.getInstance().apply {
                 timeInMillis = now
@@ -398,8 +399,12 @@ object AlarmScheduler {
                     parts[0] * 60 + parts[1] + alarm.offsetMinutes
                 }
             }
-            val at = (day.clone() as Calendar).apply { add(Calendar.MINUTE, minutes) }.timeInMillis
-            if (at > now) return at
+            val atCal = (day.clone() as Calendar).apply { add(Calendar.MINUTE, minutes) }
+            val at = atCal.timeInMillis
+            if (at > now) {
+                if (skipped != null && formatIsoDate(atCal) == skipped) continue
+                return at
+            }
         }
         return null
     }

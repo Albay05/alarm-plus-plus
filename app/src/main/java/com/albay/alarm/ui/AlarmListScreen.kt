@@ -29,6 +29,8 @@ import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
@@ -37,6 +39,7 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -44,6 +47,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
@@ -89,6 +93,7 @@ fun AlarmListScreen(
     val uiState by viewModel.uiState.collectAsState()
     var editing by remember { mutableStateOf<AlarmEntity?>(null) }
     var sheetOpen by remember { mutableStateOf(false) }
+    var pendingSkipItem by remember { mutableStateOf<AlarmListItem?>(null) }
 
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -180,9 +185,7 @@ fun AlarmListScreen(
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
-            }
-
-            if (prayerState.ready && prayerState.location == null) {
+            } else if (prayerState.ready && prayerState.location == null) {
                 Card(
                     Modifier
                         .fillMaxWidth()
@@ -278,15 +281,69 @@ fun AlarmListScreen(
                                 item = item,
                                 nowMillis = uiState.nowMillis,
                                 onClick = { editing = item.alarm; sheetOpen = true },
-                                onToggle = {
-                                    viewModel.setEnabled(item.alarm, it)
-                                    if (it) ensureNotificationPermission()
+                                onToggle = { enabled ->
+                                    if (!enabled &&
+                                        item.alarm.repeatDays != 0 &&
+                                        !item.isNextSkipped &&
+                                        item.nextTriggerMillis != null
+                                    ) {
+                                        pendingSkipItem = item
+                                    } else {
+                                        viewModel.setEnabled(item.alarm, enabled)
+                                        if (enabled) ensureNotificationPermission()
+                                    }
                                 },
                             )
                         }
                     }
                 }
             }
+        }
+    }
+
+    pendingSkipItem?.let { target ->
+        val triggerMillis = target.nextTriggerMillis
+        if (triggerMillis == null) {
+            pendingSkipItem = null
+        } else {
+            val dayNames = stringArrayResource(R.array.day_names)
+            val occurrence = formatOccurrence(context, triggerMillis, uiState.nowMillis, dayNames)
+            AlertDialog(
+                onDismissRequest = { pendingSkipItem = null },
+                title = { Text(stringResource(R.string.skip_dialog_title)) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(
+                            stringResource(R.string.skip_dialog_body, occurrence),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Button(
+                            onClick = {
+                                viewModel.skipNext(target.alarm, triggerMillis)
+                                pendingSkipItem = null
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(stringResource(R.string.skip_only_next))
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                viewModel.setEnabled(target.alarm, false)
+                                pendingSkipItem = null
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(stringResource(R.string.turn_off_completely))
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { pendingSkipItem = null }) {
+                        Text(stringResource(R.string.cancel))
+                    }
+                },
+            )
         }
     }
 
@@ -339,7 +396,8 @@ private fun AlarmRow(
     val alarm = item.alarm
     val context = LocalContext.current
     val dayNames = stringArrayResource(R.array.day_names)
-    val contentAlpha = if (alarm.enabled) 1f else 0.55f
+    val visuallyEnabled = alarm.enabled && !item.isNextSkipped
+    val contentAlpha = if (visuallyEnabled) 1f else 0.55f
 
     val isPrayerWithClock = alarm.type == AlarmType.PRAYER && item.nextTriggerMillis != null
     val primaryText = when {
@@ -352,7 +410,16 @@ private fun AlarmRow(
     } else {
         null
     }
+    val skippedNote = when {
+        !item.isNextSkipped -> null
+        isPrayerWithClock || item.nextTriggerMillis == null -> stringResource(R.string.alarm_skipped_short)
+        else -> stringResource(
+            R.string.alarm_skipped_next,
+            formatOccurrence(context, item.nextTriggerMillis, nowMillis, dayNames),
+        )
+    }
     val subtitle = listOfNotNull(
+        skippedNote,
         dayPrefix,
         if (isPrayerWithClock) alarmTitle(alarm) else null,
         alarm.label,
@@ -363,7 +430,7 @@ private fun AlarmRow(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (alarm.enabled) {
+            containerColor = if (visuallyEnabled) {
                 MaterialTheme.colorScheme.surfaceContainerHigh
             } else {
                 MaterialTheme.colorScheme.surfaceContainerLow
@@ -429,7 +496,7 @@ private fun AlarmRow(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Switch(checked = alarm.enabled, onCheckedChange = onToggle)
+            Switch(checked = visuallyEnabled, onCheckedChange = onToggle)
         }
     }
 }
@@ -467,6 +534,25 @@ private fun formatNextAlarmText(context: Context, nextTriggerMillis: Long?, nowM
 private fun formatClockTime(targetMillis: Long): String {
     val target = Calendar.getInstance().apply { timeInMillis = targetMillis }
     return "%02d:%02d".format(target.get(Calendar.HOUR_OF_DAY), target.get(Calendar.MINUTE))
+}
+
+private fun formatOccurrence(
+    context: Context,
+    targetMillis: Long,
+    nowMillis: Long,
+    dayNames: Array<String>,
+): String {
+    val clock = formatClockTime(targetMillis)
+    return when (dayOffsetFromToday(targetMillis, nowMillis)) {
+        0 -> context.getString(R.string.today_time, clock)
+        1 -> context.getString(R.string.tomorrow_time, clock)
+        else -> {
+            val target = Calendar.getInstance().apply { timeInMillis = targetMillis }
+            val bit = (target.get(Calendar.DAY_OF_WEEK) + 5) % 7
+            val day = dayNames.getOrNull(bit).orEmpty()
+            if (day.isNotBlank()) "$day $clock" else clock
+        }
+    }
 }
 
 private fun formatDayPrefix(

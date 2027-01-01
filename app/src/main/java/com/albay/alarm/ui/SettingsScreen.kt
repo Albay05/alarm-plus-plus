@@ -1,11 +1,10 @@
 package com.albay.alarm.ui
 
 import android.Manifest
-import android.content.pm.PackageManager
-import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -57,6 +56,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -74,26 +74,19 @@ fun SettingsScreen(viewModel: PrayerViewModel, onBack: () -> Unit) {
     val state by viewModel.state.collectAsState()
     val context = LocalContext.current
     val themeMode by viewModel.themeMode.collectAsState()
-    val versionName = remember(context) {
-        runCatching {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                context.packageManager.getPackageInfo(
-                    context.packageName,
-                    PackageManager.PackageInfoFlags.of(0),
-                ).versionName
-            } else {
-                @Suppress("DEPRECATION")
-                context.packageManager.getPackageInfo(context.packageName, 0).versionName
-            }
-        }.getOrNull() ?: "1.0"
-    }
 
     var city by rememberSaveable { mutableStateOf("") }
     var country by rememberSaveable { mutableStateOf("") }
     var userEdited by rememberSaveable { mutableStateOf(false) }
     var showManualInput by rememberSaveable { mutableStateOf(false) }
+    var advancedExpanded by rememberSaveable { mutableStateOf(false) }
     var showCityPicker by remember { mutableStateOf(false) }
     var showMethodPicker by remember { mutableStateOf(false) }
+
+    val arrowRotation by animateFloatAsState(
+        targetValue = if (advancedExpanded) 180f else 0f,
+        label = "advancedArrowRotation",
+    )
 
     LaunchedEffect(state.ready, state.location) {
         if (!state.ready || userEdited) return@LaunchedEffect
@@ -212,7 +205,7 @@ fun SettingsScreen(viewModel: PrayerViewModel, onBack: () -> Unit) {
                 }
             }
 
-            // VAKİT HESAPLAMA (MUVAKKİT & İKİNDİ)
+            // VAKİT HESAPLAMA (MUVAKKİT & GELİŞMİŞ)
             Card(Modifier.fillMaxWidth()) {
                 Column(
                     Modifier.padding(16.dp),
@@ -254,21 +247,51 @@ fun SettingsScreen(viewModel: PrayerViewModel, onBack: () -> Unit) {
                         }
                     }
 
-                    Text(
-                        stringResource(R.string.asr_school),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    val schools = AsrSchool.entries
-                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                        schools.forEachIndexed { index, school ->
-                            SegmentedButton(
-                                selected = state.config.school == school,
-                                onClick = { viewModel.setSchool(school) },
-                                enabled = !state.loading,
-                                shape = SegmentedButtonDefaults.itemShape(index, schools.size),
-                            ) {
-                                Text(stringResource(school.nameRes()))
+                    HorizontalDivider()
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { advancedExpanded = !advancedExpanded }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            stringResource(R.string.advanced_prayer_settings),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Icon(
+                            Icons.Default.KeyboardArrowDown,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.rotate(arrowRotation),
+                        )
+                    }
+
+                    AnimatedVisibility(visible = advancedExpanded) {
+                        Column(
+                            modifier = Modifier.padding(top = 4.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                stringResource(R.string.asr_school),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            val schools = AsrSchool.entries
+                            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                                schools.forEachIndexed { index, school ->
+                                    SegmentedButton(
+                                        selected = state.config.school == school,
+                                        onClick = { viewModel.setSchool(school) },
+                                        enabled = !state.loading,
+                                        shape = SegmentedButtonDefaults.itemShape(index, schools.size),
+                                    ) {
+                                        Text(stringResource(school.nameRes()))
+                                    }
+                                }
                             }
                         }
                     }
@@ -340,25 +363,6 @@ fun SettingsScreen(viewModel: PrayerViewModel, onBack: () -> Unit) {
                             }
                         }
                     }
-                }
-            }
-
-            // HAKKINDA
-            Card(Modifier.fillMaxWidth()) {
-                Column(
-                    Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Text(stringResource(R.string.about_section), style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "${stringResource(R.string.app_name)} · ${stringResource(R.string.about_version, versionName)}",
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    Text(
-                        stringResource(R.string.about_desc),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
                 }
             }
         }

@@ -133,9 +133,6 @@
     <string name="theme_system">Sistem</string>
     <string name="theme_light">Açık</string>
     <string name="theme_dark">Koyu</string>
-    <string name="about_section">Hakkında</string>
-    <string name="about_version">Sürüm %1$s</string>
-    <string name="about_desc">Namaz vaktine indeksli alarmlar, kulaklığa özel ses yönlendirme ve özel alarm müziği desteği.</string>
     <string name="tomorrow_short">Yarın</string>
 
     <string name="advanced_prayer_settings">Gelişmiş namaz ayarları</string>
@@ -164,4 +161,12 @@
     <string name="pattern_ring_title">Kapatmak için deseni çiz</string>
     <string name="pattern_ring_wrong">Yanlış desen, tekrar dene.</string>
     <string name="badge_pattern">Desen kilidi</string>
+
+    <string name="today_time">Bugün %1$s</string>
+    <string name="skip_dialog_title">Tekrar eden alarm</string>
+    <string name="skip_dialog_body">Sadece %1$s alarmını atlamak mı, yoksa bu alarmı temelli kapatmak mı istiyorsun?</string>
+    <string name="skip_only_next">Sadece bir sonraki alarmı kapat</string>
+    <string name="turn_off_completely">Temelli kapat</string>
+    <string name="alarm_skipped_next">Atlandı · Sonraki: %1$s</string>
+    <string name="alarm_skipped_short">Bir sonraki atlandı</string>
 </resources>
